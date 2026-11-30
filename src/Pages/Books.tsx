@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { BookData } from "../Features/Types/book";
-import { supabase } from "../Lib/supabaseClient";
+import { supabase } from "../lib/supabaseClient";
 import Loading from "../Features/Components/Loading";
 import ErrorPage from "../Features/Components/Error";
 import CardLayout from "../Features/Components/CardLayout";

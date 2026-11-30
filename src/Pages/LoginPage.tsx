@@ -1,7 +1,7 @@
-import React, { useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useAuth } from "../Features/Auth/Auth-Context";
 import { Link, Navigate, useLocation } from "react-router";
-import { supabase } from "../Lib/supabaseClient";
+import { supabase } from "../lib/supabaseClient";
 
 export function LoginPage() {
   const { session } = useAuth();

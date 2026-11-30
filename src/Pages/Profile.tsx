@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "../Features/Auth/Auth-Context";
-import { supabase } from "../Lib/supabaseClient";
+import { supabase } from "../lib/supabaseClient";
 
 const cardClass =
   "rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8";

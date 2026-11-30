@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { supabase } from "../Lib/supabaseClient";
+import { supabase } from "../lib/supabaseClient";
 import ConfirmEmail from "../Features/Components/ConfirmEmail";
 
 type Status = "idle" | "loading" | "check-email" | "error";
