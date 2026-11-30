@@ -1,11 +1,35 @@
 import { useEffect, useState } from "react";
 import type { BookData } from "../Features/Types/book";
 import { supabase } from "../Lib/supabaseClient";
+import Loading from "../Features/Components/Loading";
+import ErrorPage from "../Features/Components/Error";
+import CardLayout from "../Features/Components/CardLayout";
 
 function Books() {
   const [bookData, setBookData] = useState<BookData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(() =>
+    window.matchMedia("(max-width: 767px)").matches,
+  );
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = isMobile ? 9 : 24;
+  const pageCount = Math.ceil(bookData.length / pageSize);
+  const visibleBooks = bookData.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 767px)");
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      setIsMobile(event.matches);
+      setCurrentPage(1);
+    };
+
+    mediaQuery.addEventListener("change", handleViewportChange);
+    return () => mediaQuery.removeEventListener("change", handleViewportChange);
+  }, []);
 
   useEffect(() => {
     const fetchBooks = async () => {
@@ -14,7 +38,6 @@ function Books() {
 
         const { data, error } = await supabase.from("NBS-DB").select("*");
 
-        console.log({ data, error });
         if (error) {
           throw error;
         }
@@ -31,39 +54,49 @@ function Books() {
   }, []);
 
   if (loading)
-    return (
-      <p className="px-6 py-12 text-center text-slate-600">Loading Data...</p>
-    );
+    return <Loading fullScreen={false} message="Loading books..." />;
   if (error)
     return (
-      <p className="px-6 py-12 text-center text-red-600">
-        Error loading data: {error}
-      </p>
+      <ErrorPage
+        fullScreen={false}
+        title="Couldn't load books"
+        message={error}
+      />
     );
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-100 via-blue-50 to-slate-200">
       <div className="mx-auto max-w-7xl px-6 py-10">
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {bookData.map((book) => (
-            <li key={book.id} className="h-full">
-              <article className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md">
-                <img
-                  className="h-64 w-full object-cover"
-                  src={book.stored_image_url}
-                  alt={`Cover of ${book.title}`}
-                />
-                <header className="px-5 pt-5 text-xl font-semibold text-slate-900">
-                  <h2>{book.title}</h2>
-                </header>
-                <div className="flex-1 px-5 pb-5 pt-3">
-                  <p className="line-clamp-3 text-sm leading-6 text-slate-600">
-                    {book.description}
-                  </p>
-                </div>
-              </article>
-            </li>
+          {visibleBooks.map((book) => (
+            <CardLayout key={book.id} book={book} />
           ))}
         </ul>
+        {pageCount > 1 && (
+          <nav
+            className="mt-8 flex items-center justify-center gap-4"
+            aria-label="Books pagination"
+          >
+            <button
+              type="button"
+              className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => setCurrentPage((page) => page - 1)}
+              disabled={currentPage === 1}
+            >
+              Previous
+            </button>
+            <span className="text-sm text-slate-600" aria-live="polite">
+              Page {currentPage} of {pageCount}
+            </span>
+            <button
+              type="button"
+              className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => setCurrentPage((page) => page + 1)}
+              disabled={currentPage === pageCount}
+            >
+              Next
+            </button>
+          </nav>
+        )}
       </div>
     </div>
   );

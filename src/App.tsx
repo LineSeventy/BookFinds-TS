@@ -5,7 +5,7 @@ import Books from "./Pages/Books";
 import Profile from "./Pages/Profile";
 import SignUp from "./Pages/SignUp";
 import RootLayout from "./Layout/RootLayout";
-import { ProtectedRoute } from "./Features/Auth/ProctectedRoute";
+import { ProtectedRoute } from "./Features/Auth/ProtectedRoute";
 import { LoginPage } from "./Pages/LoginPage";
 
 function app() {
