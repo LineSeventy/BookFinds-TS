@@ -1,5 +1,13 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "../../lib/supabaseClient";
+import { useBookmarks } from "../Hooks/useBookmarks";
 import type { BookData } from "../Types/book";
+
+type StoreListing = {
+  id?: number | string;
+  price?: number | string | null;
+  href?: string | null;
+};
 
 type ModalBookDetailsProps = {
   book: BookData;
@@ -8,6 +16,11 @@ type ModalBookDetailsProps = {
 
 function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const { error: bookmarkError, isBookmarked, toggleBookmark } = useBookmarks();
+  const [nbsListings, setNbsListings] = useState<StoreListing[]>([]);
+  const [fullyBookedListings, setFullyBookedListings] = useState<StoreListing[]>([]);
+  const [priceLoading, setPriceLoading] = useState(true);
+  const [priceError, setPriceError] = useState<string | null>(null);
   const searchTerm = encodeURIComponent(`${book.title} ${book.isbn}`);
   const nationalBookstoreUrl = `https://www.nationalbookstore.com/search?q=${searchTerm}`;
   const fullyBookedUrl = `https://www.fullybookedonline.com/catalogsearch/result/?q=${searchTerm}`;
@@ -16,6 +29,97 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchPriceComparison() {
+      setPriceLoading(true);
+      setPriceError(null);
+
+      try {
+        const [nbsResult, fullyBookedResult] = await Promise.all([
+          supabase
+            .from("NBS-DB")
+            .select("id, price, href")
+            .eq("isbn", book.isbn)
+            .abortSignal(controller.signal),
+          supabase
+            .from("FullyBooked-Data")
+            .select("price, href")
+            .eq("isbn", book.isbn)
+            .abortSignal(controller.signal),
+        ]);
+
+        if (controller.signal.aborted) return;
+
+        setNbsListings((nbsResult.data as StoreListing[] | null) ?? []);
+        setFullyBookedListings(
+          (fullyBookedResult.data as StoreListing[] | null) ?? [],
+        );
+        const errors = [
+          nbsResult.error && `NBS-DB: ${nbsResult.error.message}`,
+          fullyBookedResult.error &&
+            `FullyBooked-Data: ${fullyBookedResult.error.message}`,
+        ].filter(Boolean);
+        setPriceError(errors.length > 0 ? errors.join(" ") : null);
+      } catch (fetchError: unknown) {
+        if (controller.signal.aborted) return;
+        setPriceError(
+          fetchError instanceof Error
+            ? fetchError.message
+            : "Unable to load store prices.",
+        );
+        setNbsListings([]);
+        setFullyBookedListings([]);
+      } finally {
+        if (!controller.signal.aborted) setPriceLoading(false);
+      }
+    }
+
+    if (book.isbn) void fetchPriceComparison();
+
+    return () => controller.abort();
+  }, [book.isbn]);
+
+  const bookmarked = isBookmarked(book.isbn);
+
+  function formatPrice(price: number | string | null | undefined): string {
+    if (price === null || price === undefined || price === "") {
+      return "Price not listed";
+    }
+
+    const numericPrice =
+      typeof price === "number" ? price : Number(price.replace(/[^\d.-]/g, ""));
+    if (!Number.isFinite(numericPrice)) return String(price);
+
+    return new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: "PHP",
+    }).format(numericPrice);
+  }
+
+  const parseNumericPrice = (
+    price: number | string | null | undefined,
+  ): number | null => {
+    if (price === null || price === undefined || price === "") return null;
+    const parsed =
+      typeof price === "number"
+        ? price
+        : Number(String(price).replace(/[^\d.-]/g, ""));
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  const lowestPrice = (listings: StoreListing[]): number | null =>
+    listings.reduce<number | null>((lowest, listing) => {
+      const price = parseNumericPrice(listing.price);
+      return price !== null && (lowest === null || price < lowest)
+        ? price
+        : lowest;
+    }, null);
+  const fallbackNbsPrice =
+    book.source === "NBS-DB" ? parseNumericPrice(book.price) : null;
+  const nbsPrice = lowestPrice(nbsListings) ?? fallbackNbsPrice;
+  const lowestFullyBookedPrice = lowestPrice(fullyBookedListings);
 
   return (
     <dialog
@@ -60,8 +164,12 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
               <dd>{book.author}</dd>
             </div>
             <div>
-              <dt className="font-medium text-slate-500 dark:text-slate-400">Price</dt>
-              <dd>{book.price}</dd>
+              <dt className="font-medium text-slate-500 dark:text-slate-400">NBS-DB price</dt>
+              <dd>
+                {nbsPrice === null
+                  ? "Price not listed"
+                  : formatPrice(nbsPrice)}
+              </dd>
             </div>
             <div>
               <dt className="font-medium text-slate-500 dark:text-slate-400">ISBN</dt>
@@ -78,6 +186,132 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
           </dl>
         </div>
       </div>
+
+      <section className="border-t border-slate-200 px-6 py-5 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-semibold">Price comparison</h3>
+          <button
+            type="button"
+            aria-pressed={bookmarked}
+            onClick={() => toggleBookmark(book)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            {bookmarked ? "Remove bookmark" : "Bookmark"}
+          </button>
+        </div>
+        {bookmarkError && (
+          <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
+            Could not update bookmark: {bookmarkError}
+          </p>
+        )}
+        {priceLoading ? (
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
+            Loading price comparison...
+          </p>
+        ) : (
+          <>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                  NBS-DB
+                </p>
+                {nbsListings.length > 0 ? (
+                  nbsListings.map((listing, index) => {
+                    const listingPrice = parseNumericPrice(listing.price);
+                    const isLowest =
+                      listingPrice !== null &&
+                      listingPrice === nbsPrice &&
+                      (lowestFullyBookedPrice === null ||
+                        listingPrice < lowestFullyBookedPrice);
+
+                    return (
+                      <div
+                        key={listing.id ?? `${book.isbn}-nbs-${index}`}
+                        className={index > 0 ? "mt-3 border-t border-slate-200 pt-3 dark:border-slate-800" : "mt-1"}
+                      >
+                        <p className="text-xl font-semibold">
+                          {formatPrice(listing.price)}
+                        </p>
+                        {isLowest && (
+                          <p className="text-sm text-emerald-700 dark:text-emerald-300">
+                            Lowest price
+                          </p>
+                        )}
+                        {listing.href && (
+                          <a
+                            href={listing.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-block text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
+                          >
+                            View listing
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })
+                ) : fallbackNbsPrice !== null ? (
+                  <p className="mt-1 text-xl font-semibold">
+                    {formatPrice(fallbackNbsPrice)}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xl font-semibold">No listing</p>
+                )}
+              </div>
+              <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                  FullyBooked-Data
+                </p>
+                {fullyBookedListings.length > 0 ? (
+                  fullyBookedListings.map((listing, index) => {
+                    const listingPrice =
+                      listing.price === null || listing.price === undefined
+                        ? null
+                        : typeof listing.price === "number"
+                          ? listing.price
+                          : Number(String(listing.price).replace(/[^\d.-]/g, ""));
+                    const isLowest =
+                      listingPrice !== null &&
+                      Number.isFinite(listingPrice) &&
+                      listingPrice === lowestFullyBookedPrice &&
+                      (nbsPrice === null || !Number.isFinite(nbsPrice) || listingPrice < nbsPrice);
+
+                    return (
+                      <div key={listing.id ?? `${book.isbn}-${index}`} className={index > 0 ? "mt-3 border-t border-slate-200 pt-3 dark:border-slate-800" : "mt-1"}>
+                        <p className="text-xl font-semibold">
+                          {formatPrice(listing.price)}
+                        </p>
+                        {isLowest && (
+                          <p className="text-sm text-emerald-700 dark:text-emerald-300">
+                            Lowest price
+                          </p>
+                        )}
+                        {listing.href && (
+                          <a
+                            href={listing.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-block text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
+                          >
+                            View listing
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <p className="mt-1 text-xl font-semibold">No listing</p>
+                )}
+              </div>
+            </div>
+            {priceError && (
+              <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
+                Could not load Fully Booked prices: {priceError}
+              </p>
+            )}
+          </>
+        )}
+      </section>
 
       <div className="flex flex-wrap gap-3 border-t border-slate-200 px-6 py-5 dark:border-slate-800">
         <a

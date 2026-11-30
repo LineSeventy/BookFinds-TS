@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { BookData } from "../Features/Types/book";
-import { supabase } from "../lib/supabaseClient";
+import { fetchBookCatalog } from "../lib/books";
 import Loading from "../Features/Components/Loading";
 import ErrorPage from "../Features/Components/Error";
 import CardLayout from "../Features/Components/CardLayout";
@@ -32,25 +32,28 @@ function Books() {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchBooks = async () => {
       try {
         setLoading(true);
-
-        const { data, error } = await supabase.from("NBS-DB").select("*");
-
-        if (error) {
-          throw error;
+        const books = await fetchBookCatalog(null, "", controller.signal);
+        if (!controller.signal.aborted) setBookData(books);
+      } catch (fetchError: unknown) {
+        if (!controller.signal.aborted) {
+          setError(
+            fetchError instanceof Error
+              ? fetchError.message
+              : "Unable to load books.",
+          );
         }
-        if (data) {
-          setBookData(data as BookData[]);
-        }
-      } catch (err: any) {
-        setError(err.message);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
-    fetchBooks();
+
+    void fetchBooks();
+    return () => controller.abort();
   }, []);
 
   if (loading)
@@ -68,7 +71,7 @@ function Books() {
       <div className="mx-auto max-w-7xl px-6 py-10">
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {visibleBooks.map((book) => (
-            <CardLayout key={book.id} book={book} />
+            <CardLayout key={`${book.source}:${book.id}:${book.isbn}`} book={book} />
           ))}
         </ul>
         {pageCount > 1 && (

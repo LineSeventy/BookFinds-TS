@@ -7,6 +7,9 @@ import SignUp from "./Pages/SignUp";
 import RootLayout from "./Layout/RootLayout";
 import { ProtectedRoute } from "./Features/Auth/ProtectedRoute";
 import { LoginPage } from "./Pages/LoginPage";
+import IsbnPage from "./Pages/IsbnPage";
+import Bookmark from "./Pages/Bookmark";
+import About from "./Pages/About";
 
 function app() {
   return (
@@ -15,8 +18,11 @@ function app() {
         <Route element={<RootLayout />}>
           <Route path="/" element={<Home />} />
           <Route path="/books" element={<Books />} />
+          <Route path="/bookmark" element={<Bookmark />} />
+          <Route path="/about" element={<About />} />
           <Route path="/signUp" element={<SignUp />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/:isbnNumber" element={<IsbnPage />} />
 
           <Route element={<ProtectedRoute />}>
             <Route path="/profile" element={<Profile />} />
