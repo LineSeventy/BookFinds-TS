@@ -1,35 +1,70 @@
 # BookFinds
 
-BookFinds is a book price comparison website inspired by PC Part Picker. The goal is to help readers compare book prices across local and online sellers in one place so they can quickly find the best deal.
+BookFinds is a book discovery app for browsing book listings and viewing details such as author, description, price, ISBN, and availability. The current app also includes account sign-up and login, a protected profile page, and a light/dark theme toggle.
 
-## What It Will Do
+## Features
 
-- Compare book prices from multiple sources
-- Surface product details like title, description, author, and cover data
-- Support user accounts for saved preferences and authentication
-- Provide a clean comparison flow focused on discovery and price tracking
+- Browse and paginate book listings
+- View book details, prices, and stock status
+- Create an account and log in with Supabase Auth
+- Visit a profile page while signed in
+- Switch between light and dark themes
 
-## Data Sources
+## Tech stack
 
-- Fully Booked
-- National Book Store
-- Google Books API
-- Open Library API
+- React 19 and TypeScript
+- Vite
+- React Router
+- Supabase for book data and authentication
+- Tailwind CSS
 
-## Planned Stack
+## Getting started
 
-- React + TypeScript
-- Express
-- PostgreSQL via Supabase
-- Vercel for frontend deployment
+### Requirements
 
-## Development
+- Node.js and npm
+- A Supabase project configured with the book data table
 
-```bash
-npm install
-npm run dev
-```
+### Install and configure
 
-## Notes
+1. Install dependencies:
 
-This project is still being planned and built. The current focus is on the core comparison experience, data sources, and account system.
+   ```bash
+   npm install
+   ```
+
+2. Create a `.env.local` file in the project root and add your Supabase project URL and publishable/anon key:
+
+   ```env
+   VITE_SUPABASE_URL=https://your-project.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-supabase-publishable-or-anon-key
+   ```
+
+   These values are required when the app starts. Do not put a Supabase service-role key in a `VITE_` variable.
+
+3. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+The Books page reads records from the `NBS-DB` table in Supabase. Each record is expected to include the fields used by the app: `id`, `title`, `stored_image_url`, `href`, `author`, `price`, `isbn`, `stock`, and `description`. Configure the table's access policies in Supabase so the app can read its listings.
+
+## Routes
+
+| Path | Page | Access |
+| --- | --- | --- |
+| `/` | Home | Public |
+| `/books` | Book listings | Public |
+| `/signUp` | Sign up | Public |
+| `/login` | Log in | Public |
+| `/profile` | Profile | Requires authentication |
+
+## Available scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the Vite development server |
+| `npm run build` | Type-check and create a production build |
+| `npm run preview` | Preview the production build locally |
+| `npm run lint` | Run ESLint |

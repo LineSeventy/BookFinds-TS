@@ -1,28 +1,30 @@
-import { useEffect, useState } from "react";
-import { supabase } from "./lib/supabaseClient";
-import Layout from "./Layout/Layout";
-import "./App.css";
+import { BrowserRouter, Routes, Route } from "react-router";
+import Home from "./Pages/Home";
 
-function App() {
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+import Books from "./Pages/Books";
+import Profile from "./Pages/Profile";
+import SignUp from "./Pages/SignUp";
+import RootLayout from "./Layout/RootLayout";
+import { ProtectedRoute } from "./Features/Auth/ProtectedRoute";
+import { LoginPage } from "./Pages/LoginPage";
 
-  useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
-      setIsAuthLoading(false);
-    });
+function app() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route element={<RootLayout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/books" element={<Books />} />
+          <Route path="/signUp" element={<SignUp />} />
+          <Route path="/login" element={<LoginPage />} />
 
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, []);
-
-  if (isAuthLoading) {
-    return <p>Loading...</p>;
-  }
-
-  return <Layout />;
+          <Route element={<ProtectedRoute />}>
+            <Route path="/profile" element={<Profile />} />
+          </Route>
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
-export default App;
+export default app;
