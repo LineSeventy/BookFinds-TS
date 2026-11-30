@@ -64,7 +64,7 @@ function Books() {
       />
     );
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-blue-50 to-slate-200">
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-blue-50 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
       <div className="mx-auto max-w-7xl px-6 py-10">
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {visibleBooks.map((book) => (
@@ -78,18 +78,18 @@ function Books() {
           >
             <button
               type="button"
-              className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               onClick={() => setCurrentPage((page) => page - 1)}
               disabled={currentPage === 1}
             >
               Previous
             </button>
-            <span className="text-sm text-slate-600" aria-live="polite">
+            <span className="text-sm text-slate-600 dark:text-slate-400" aria-live="polite">
               Page {currentPage} of {pageCount}
             </span>
             <button
               type="button"
-              className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               onClick={() => setCurrentPage((page) => page + 1)}
               disabled={currentPage === pageCount}
             >

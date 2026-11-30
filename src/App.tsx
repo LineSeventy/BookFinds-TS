@@ -17,10 +17,10 @@ function app() {
           <Route path="/books" element={<Books />} />
           <Route path="/signUp" element={<SignUp />} />
           <Route path="/login" element={<LoginPage />} />
-        </Route>
 
-        <Route element={<ProtectedRoute />}>
-          <Route path="/profile" element={<Profile />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="/profile" element={<Profile />} />
+          </Route>
         </Route>
       </Routes>
     </BrowserRouter>
