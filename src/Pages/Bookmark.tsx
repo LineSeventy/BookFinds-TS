@@ -1,5 +1,5 @@
 import CardLayout from "../Features/Components/CardLayout";
-import { useBookmarks } from "../Features/Hooks/useBookmarks";
+import { getBookmarkKey, useBookmarks } from "../Features/Hooks/useBookmarks";
 
 function Bookmark() {
   const { bookmarks, error } = useBookmarks();
@@ -37,7 +37,7 @@ function Bookmark() {
         {bookmarks.length > 0 && (
           <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {bookmarks.map((book) => (
-              <CardLayout key={book.isbn} book={book} />
+              <CardLayout key={getBookmarkKey(book)} book={book} />
             ))}
           </ul>
         )}

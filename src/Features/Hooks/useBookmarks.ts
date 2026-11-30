@@ -4,6 +4,13 @@ import type { BookData } from "../Types/book";
 const STORAGE_KEY = "bookfinds-bookmarks";
 const CHANGE_EVENT = "bookfinds-bookmarks-change";
 
+export function getBookmarkKey(
+  book: Pick<BookData, "id" | "isbn" | "source">,
+): string {
+  const normalizedIsbn = book.isbn.replace(/[\s-]/g, "").toUpperCase();
+  return normalizedIsbn || `${book.source}:${book.id}`;
+}
+
 function readBookmarks(): BookData[] {
   const savedBookmarks = window.localStorage.getItem(STORAGE_KEY);
   if (!savedBookmarks) return [];
@@ -103,12 +110,15 @@ export function useBookmarks() {
     (book: BookData) => {
       try {
         const currentBookmarks = readBookmarks();
+        const key = getBookmarkKey(book);
         const isSaved = currentBookmarks.some(
-          (savedBook) => savedBook.isbn === book.isbn,
+          (savedBook) => getBookmarkKey(savedBook) === key,
         );
         saveBookmarks(
           isSaved
-            ? currentBookmarks.filter((savedBook) => savedBook.isbn !== book.isbn)
+            ? currentBookmarks.filter(
+                (savedBook) => getBookmarkKey(savedBook) !== key,
+              )
             : [...currentBookmarks, book],
         );
       } catch (readError: unknown) {
@@ -125,11 +135,14 @@ export function useBookmarks() {
   );
 
   const removeBookmark = useCallback(
-    (isbn: string) => {
+    (book: BookData) => {
       try {
         const currentBookmarks = readBookmarks();
+        const key = getBookmarkKey(book);
         saveBookmarks(
-          currentBookmarks.filter((savedBook) => savedBook.isbn !== isbn),
+          currentBookmarks.filter(
+            (savedBook) => getBookmarkKey(savedBook) !== key,
+          ),
         );
       } catch (readError: unknown) {
         setBookmarkState((currentState) => ({
@@ -147,8 +160,12 @@ export function useBookmarks() {
   return {
     bookmarks: bookmarkState.bookmarks,
     error: bookmarkState.error,
-    isBookmarked: (isbn: string) =>
-      bookmarkState.bookmarks.some((book) => book.isbn === isbn),
+    isBookmarked: (book: BookData) => {
+      const key = getBookmarkKey(book);
+      return bookmarkState.bookmarks.some(
+        (savedBook) => getBookmarkKey(savedBook) === key,
+      );
+    },
     toggleBookmark,
     removeBookmark,
   };

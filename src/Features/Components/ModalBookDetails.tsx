@@ -82,7 +82,7 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
     return () => controller.abort();
   }, [book.isbn]);
 
-  const bookmarked = isBookmarked(book.isbn);
+  const bookmarked = isBookmarked(book);
 
   function formatPrice(price: number | string | null | undefined): string {
     if (price === null || price === undefined || price === "") {

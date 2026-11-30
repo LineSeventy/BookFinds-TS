@@ -10,7 +10,7 @@ type CardLayoutProps = {
 function CardLayout({ book }: CardLayoutProps) {
   const [showDetails, setShowDetails] = useState(false);
   const { error: bookmarkError, isBookmarked, toggleBookmark } = useBookmarks();
-  const bookmarked = isBookmarked(book.isbn);
+  const bookmarked = isBookmarked(book);
 
   return (
     <li className="h-full">
