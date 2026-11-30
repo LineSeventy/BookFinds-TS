@@ -5,7 +5,11 @@ BookFinds is a book discovery app for browsing book listings and viewing details
 ## Features
 
 - Browse and paginate book listings
+- Search books by title, author, or ISBN, with fuzzy matching for small typos
 - View book details, prices, and stock status
+- Compare prices between NBS and Fully Booked listings
+- Bookmark books and revisit them on the Bookmarks page
+- Read about BookFinds on the About page
 - Create an account and log in with Supabase Auth
 - Visit a profile page while signed in
 - Switch between light and dark themes
@@ -48,7 +52,9 @@ BookFinds is a book discovery app for browsing book listings and viewing details
    npm run dev
    ```
 
-The Books page reads records from the `NBS-DB` table in Supabase. Each record is expected to include the fields used by the app: `id`, `title`, `stored_image_url`, `href`, `author`, `price`, `isbn`, `stock`, and `description`. Configure the table's access policies in Supabase so the app can read its listings.
+The Books page and search combine listings from `NBS-DB` and `FullyBooked-Data`, merging records with the same ISBN into one card. Both tables should expose `isbn`, `title`, `author`, `price`, `href`, `image_url`, `stored_image_url`, `out_of_stock`, and `description`; `NBS-DB` also has `id`, `inserted_at`, and `updated_at`. Set read access policies for both tables in Supabase. Prices and details in the modal are fetched per store for the selected ISBN.
+
+Search state is kept in the URL query parameters (`q`, `by`, and `page`) so searches can be shared and restored after a refresh. Search first looks for direct matches and then tries fuzzy matching when none are found, helping recover results from small typos. ISBN detail pages are available at `/:isbnNumber`; they look up exact ISBN matches in both `NBS-DB` and `FullyBooked-Data` and compare the available prices. `FullyBooked-Data` must have an `isbn` column and a `price` column; `title`, `author`, `href`, and image/description fields are displayed when present.
 
 ## Routes
 
@@ -56,9 +62,12 @@ The Books page reads records from the `NBS-DB` table in Supabase. Each record is
 | --- | --- | --- |
 | `/` | Home | Public |
 | `/books` | Book listings | Public |
+| `/bookmark` | Saved books | Public |
+| `/about` | About BookFinds | Public |
 | `/signUp` | Sign up | Public |
 | `/login` | Log in | Public |
 | `/profile` | Profile | Requires authentication |
+| `/:isbnNumber` | Book details and price comparison | Public |
 
 ## Available scripts
 
