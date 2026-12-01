@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { useBookmarks } from "../Features/Hooks/useBookmarks";
+import BookmarkButton from "../Features/Components/BookmarkButton";
 import type { BookData } from "../Features/Types/book";
 import { isbnSearchPattern, normalizeIsbn } from "../lib/isbn";
 import { supabase } from "../lib/supabaseClient";
@@ -49,11 +49,6 @@ function displayPrice(price: Listing["price"]): string {
 function IsbnPage() {
   const { isbnNumber = "" } = useParams();
   const isbn = normalizeIsbn(isbnNumber);
-  const {
-    error: bookmarkError,
-    isBookmarked,
-    toggleBookmark,
-  } = useBookmarks();
   const [result, setResult] = useState<SearchResult>({
     isbn: "",
     loading: true,
@@ -219,21 +214,7 @@ function IsbnPage() {
                 </p>
                 {bookmarkBook && (
                   <div className="mt-4">
-                    <button
-                      type="button"
-                      aria-pressed={isBookmarked(bookmarkBook)}
-                      onClick={() => toggleBookmark(bookmarkBook)}
-                      className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                    >
-                      {isBookmarked(bookmarkBook)
-                        ? "Remove bookmark"
-                        : "Bookmark"}
-                    </button>
-                    {bookmarkError && (
-                      <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
-                        Could not update bookmark: {bookmarkError}
-                      </p>
-                    )}
+                    <BookmarkButton book={bookmarkBook} />
                   </div>
                 )}
                 <dl className="mt-6 grid gap-4 text-sm">

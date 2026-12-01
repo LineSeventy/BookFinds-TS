@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { BookData } from "../Types/book";
-import { useBookmarks } from "../Hooks/useBookmarks";
+import BookmarkButton from "./BookmarkButton";
 import ModalBookDetails from "./ModalBookDetails";
 
 type CardLayoutProps = {
@@ -9,8 +9,6 @@ type CardLayoutProps = {
 
 function CardLayout({ book }: CardLayoutProps) {
   const [showDetails, setShowDetails] = useState(false);
-  const { error: bookmarkError, isBookmarked, toggleBookmark } = useBookmarks();
-  const bookmarked = isBookmarked(book);
 
   return (
     <li className="h-full">
@@ -59,20 +57,8 @@ function CardLayout({ book }: CardLayoutProps) {
             >
               More details
             </button>
-            <button
-              type="button"
-              aria-pressed={bookmarked}
-              onClick={() => toggleBookmark(book)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              {bookmarked ? "Remove bookmark" : "Bookmark"}
-            </button>
+            <BookmarkButton book={book} />
           </div>
-          {bookmarkError && (
-            <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
-              Could not update bookmark: {bookmarkError}
-            </p>
-          )}
         </div>
       </article>
       {showDetails && (
