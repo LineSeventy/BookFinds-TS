@@ -296,6 +296,12 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
   const lowestFullyBookedPrice = lowestPrice(fullyBookedListings);
   const fullyBookedPrice = lowestFullyBookedPrice ?? fallbackFullyBookedPrice;
   const cheapest = cheapestOffer(nbsPrice, fullyBookedPrice);
+  const savings =
+    cheapest !== null && nbsPrice !== null && fullyBookedPrice !== null
+      ? Math.abs(nbsPrice - fullyBookedPrice)
+      : null;
+  const savingsComparedStore =
+    cheapest === "NBS-DB" ? "Fully Booked" : "National Book Store";
 
   return (
     <dialog
@@ -416,6 +422,11 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                             Cheapest offer
                           </p>
                         )}
+                        {isLowest && savings !== null && (
+                          <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                            Save {formatPhpPrice(savings)} vs {savingsComparedStore}
+                          </p>
+                        )}
                         {listing.href && (
                           <a
                             href={listing.href}
@@ -435,6 +446,11 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                     {cheapest === "NBS-DB" && (
                       <span className="ml-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
                         Cheapest offer
+                      </span>
+                    )}
+                    {cheapest === "NBS-DB" && savings !== null && (
+                      <span className="mt-1 block text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                        Save {formatPhpPrice(savings)} vs {savingsComparedStore}
                       </span>
                     )}
                   </p>
@@ -464,6 +480,11 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                             Cheapest offer
                           </p>
                         )}
+                        {isLowest && savings !== null && (
+                          <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                            Save {formatPhpPrice(savings)} vs {savingsComparedStore}
+                          </p>
+                        )}
                         {listing.href && (
                           <a
                             href={listing.href}
@@ -483,6 +504,11 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                     {cheapest === "FullyBooked-Data" && (
                       <span className="ml-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
                         Cheapest offer
+                      </span>
+                    )}
+                    {cheapest === "FullyBooked-Data" && savings !== null && (
+                      <span className="mt-1 block text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                        Save {formatPhpPrice(savings)} vs {savingsComparedStore}
                       </span>
                     )}
                   </p>
