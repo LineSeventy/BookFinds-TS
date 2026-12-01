@@ -13,6 +13,7 @@ BookFinds is a book discovery app for browsing book listings and viewing details
 - Create an account and log in with Supabase Auth
 - Visit a profile page while signed in
 - Switch between light and dark themes
+- Show accessible loading indicators while books load or the authentication session is checked
 
 ## Tech stack
 
@@ -58,22 +59,22 @@ Search state is kept in the URL query parameters (`q`, `by`, and `page`) so sear
 
 ## Routes
 
-| Path | Page | Access |
-| --- | --- | --- |
-| `/` | Home | Public |
-| `/books` | Book listings | Public |
-| `/bookmark` | Saved books | Public |
-| `/about` | About BookFinds | Public |
-| `/signUp` | Sign up | Public |
-| `/login` | Log in | Public |
-| `/profile` | Profile | Requires authentication |
-| `/:isbnNumber` | Book details and price comparison | Public |
+| Path           | Page                              | Access                  |
+| -------------- | --------------------------------- | ----------------------- |
+| `/`            | Home                              | Public                  |
+| `/books`       | Book listings                     | Public                  |
+| `/bookmark`    | Saved books                       | Public                  |
+| `/about`       | About BookFinds                   | Public                  |
+| `/signUp`      | Sign up                           | Public                  |
+| `/login`       | Log in                            | Public                  |
+| `/profile`     | Profile                           | Requires authentication |
+| `/:isbnNumber` | Book details and price comparison | Public                  |
 
 ## Available scripts
 
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Start the Vite development server |
-| `npm run build` | Type-check and create a production build |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | Run ESLint |
+| Command           | Description                              |
+| ----------------- | ---------------------------------------- |
+| `npm run dev`     | Start the Vite development server        |
+| `npm run build`   | Type-check and create a production build |
+| `npm run preview` | Preview the production build locally     |
+| `npm run lint`    | Run ESLint                               |
