@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isbnSearchPattern, normalizeIsbn } from "../../lib/isbn";
 import { supabase } from "../../lib/supabaseClient";
-import { useBookmarks } from "../Hooks/useBookmarks";
+import BookmarkButton from "./BookmarkButton";
 import type { BookData } from "../Types/book";
 
 type StoreListing = {
@@ -18,7 +18,6 @@ type ModalBookDetailsProps = {
 
 function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const { error: bookmarkError, isBookmarked, toggleBookmark } = useBookmarks();
   const [nbsListings, setNbsListings] = useState<StoreListing[]>([]);
   const [fullyBookedListings, setFullyBookedListings] = useState<StoreListing[]>([]);
   const [priceLoading, setPriceLoading] = useState(true);
@@ -90,8 +89,6 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
 
     return () => controller.abort();
   }, [book.isbn, isbn]);
-
-  const bookmarked = isBookmarked(book);
 
   function formatPrice(price: number | string | null | undefined): string {
     if (price === null || price === undefined || price === "") {
@@ -199,20 +196,8 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
       <section className="border-t border-slate-200 px-6 py-5 dark:border-slate-800">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-semibold">Price comparison</h3>
-          <button
-            type="button"
-            aria-pressed={bookmarked}
-            onClick={() => toggleBookmark(book)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            {bookmarked ? "Remove bookmark" : "Bookmark"}
-          </button>
+          <BookmarkButton book={book} />
         </div>
-        {bookmarkError && (
-          <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
-            Could not update bookmark: {bookmarkError}
-          </p>
-        )}
         {priceLoading ? (
           <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
             Loading price comparison...

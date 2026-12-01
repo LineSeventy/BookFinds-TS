@@ -234,3 +234,57 @@ export async function fetchBookCatalog(
     )
     .map(({ book }) => book);
 }
+
+async function fetchBooksForIsbns(
+  table: StoreName,
+  isbns: string[],
+  signal: AbortSignal,
+): Promise<BookData[]> {
+  const filters = isbns
+    .map((isbn) => `isbn.ilike.${isbnSearchPattern(isbn)}`)
+    .join(",");
+  const requestedIsbns = new Set(isbns);
+  const records: BookData[] = [];
+  const batchSize = 1000;
+
+  for (let offset = 0; ; offset += batchSize) {
+    const { data, error } = await supabase
+      .from(table)
+      .select("*")
+      .or(filters)
+      .order("title", { ascending: true })
+      .range(offset, offset + batchSize - 1)
+      .abortSignal(signal);
+
+    if (signal.aborted) return [];
+    if (error) throw new Error(`${table}: ${error.message}`);
+
+    const rows = (data ?? []) as Record<string, unknown>[];
+    records.push(
+      ...rows
+        .map((record, index) =>
+          normalizeRecord(record, table, offset + index),
+        )
+        .filter((book) => requestedIsbns.has(normalizeIsbn(book.isbn))),
+    );
+    if (rows.length < batchSize) break;
+  }
+
+  return records;
+}
+
+export async function fetchBooksByIsbn(
+  isbns: string[],
+  signal: AbortSignal,
+): Promise<BookData[]> {
+  const uniqueIsbns = [...new Set(isbns.map(normalizeIsbn).filter(Boolean))];
+  if (uniqueIsbns.length === 0) return [];
+
+  const [nbsBooks, fullyBookedBooks] = await Promise.all([
+    fetchBooksForIsbns("NBS-DB", uniqueIsbns, signal),
+    fetchBooksForIsbns("FullyBooked-Data", uniqueIsbns, signal),
+  ]);
+
+  if (signal.aborted) return [];
+  return mergeBooks(nbsBooks, fullyBookedBooks);
+}
