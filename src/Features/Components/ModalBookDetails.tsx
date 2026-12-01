@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isbnSearchPattern, normalizeIsbn } from "../../lib/isbn";
+import { cheapestOffer, formatPhpPrice, parseNumericPrice } from "../../lib/prices";
 import { supabase } from "../../lib/supabaseClient";
 import BookmarkButton from "./BookmarkButton";
 import type { BookData } from "../Types/book";
@@ -90,31 +91,6 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
     return () => controller.abort();
   }, [book.isbn, isbn]);
 
-  function formatPrice(price: number | string | null | undefined): string {
-    if (price === null || price === undefined || price === "") {
-      return "Price not listed";
-    }
-
-    const numericPrice =
-      typeof price === "number" ? price : Number(price.replace(/[^\d.-]/g, ""));
-    if (!Number.isFinite(numericPrice)) return String(price);
-
-    return new Intl.NumberFormat("en-PH", {
-      style: "currency",
-      currency: "PHP",
-    }).format(numericPrice);
-  }
-
-  const parseNumericPrice = (
-    price: number | string | null | undefined,
-  ): number | null => {
-    if (price === null || price === undefined || price === "") return null;
-    const parsed =
-      typeof price === "number"
-        ? price
-        : Number(String(price).replace(/[^\d.-]/g, ""));
-    return Number.isFinite(parsed) ? parsed : null;
-  };
   const lowestPrice = (listings: StoreListing[]): number | null =>
     listings.reduce<number | null>((lowest, listing) => {
       const price = parseNumericPrice(listing.price);
@@ -124,8 +100,12 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
     }, null);
   const fallbackNbsPrice =
     book.source === "NBS-DB" ? parseNumericPrice(book.price) : null;
+  const fallbackFullyBookedPrice =
+    book.source === "FullyBooked-Data" ? parseNumericPrice(book.price) : null;
   const nbsPrice = lowestPrice(nbsListings) ?? fallbackNbsPrice;
   const lowestFullyBookedPrice = lowestPrice(fullyBookedListings);
+  const fullyBookedPrice = lowestFullyBookedPrice ?? fallbackFullyBookedPrice;
+  const cheapest = cheapestOffer(nbsPrice, fullyBookedPrice);
 
   return (
     <dialog
@@ -213,10 +193,9 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                   nbsListings.map((listing, index) => {
                     const listingPrice = parseNumericPrice(listing.price);
                     const isLowest =
+                      cheapest === "NBS-DB" &&
                       listingPrice !== null &&
-                      listingPrice === nbsPrice &&
-                      (lowestFullyBookedPrice === null ||
-                        listingPrice < lowestFullyBookedPrice);
+                      listingPrice === nbsPrice;
 
                     return (
                       <div
@@ -224,11 +203,11 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                         className={index > 0 ? "mt-3 border-t border-slate-200 pt-3 dark:border-slate-800" : "mt-1"}
                       >
                         <p className="text-xl font-semibold">
-                          {formatPrice(listing.price)}
+                          {formatPhpPrice(listing.price)}
                         </p>
                         {isLowest && (
                           <p className="text-sm text-emerald-700 dark:text-emerald-300">
-                            Lowest price
+                            Cheapest offer
                           </p>
                         )}
                         {listing.href && (
@@ -246,7 +225,12 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                   })
                 ) : fallbackNbsPrice !== null ? (
                   <p className="mt-1 text-xl font-semibold">
-                    {formatPrice(fallbackNbsPrice)}
+                    {formatPhpPrice(fallbackNbsPrice)}
+                    {cheapest === "NBS-DB" && (
+                      <span className="ml-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                        Cheapest offer
+                      </span>
+                    )}
                   </p>
                 ) : (
                   <p className="mt-1 text-xl font-semibold">No listing</p>
@@ -258,26 +242,20 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                 </p>
                 {fullyBookedListings.length > 0 ? (
                   fullyBookedListings.map((listing, index) => {
-                    const listingPrice =
-                      listing.price === null || listing.price === undefined
-                        ? null
-                        : typeof listing.price === "number"
-                          ? listing.price
-                          : Number(String(listing.price).replace(/[^\d.-]/g, ""));
+                    const listingPrice = parseNumericPrice(listing.price);
                     const isLowest =
+                      cheapest === "FullyBooked-Data" &&
                       listingPrice !== null &&
-                      Number.isFinite(listingPrice) &&
-                      listingPrice === lowestFullyBookedPrice &&
-                      (nbsPrice === null || !Number.isFinite(nbsPrice) || listingPrice < nbsPrice);
+                      listingPrice === lowestFullyBookedPrice;
 
                     return (
                       <div key={listing.id ?? `${book.isbn}-${index}`} className={index > 0 ? "mt-3 border-t border-slate-200 pt-3 dark:border-slate-800" : "mt-1"}>
                         <p className="text-xl font-semibold">
-                          {formatPrice(listing.price)}
+                          {formatPhpPrice(listing.price)}
                         </p>
                         {isLowest && (
                           <p className="text-sm text-emerald-700 dark:text-emerald-300">
-                            Lowest price
+                            Cheapest offer
                           </p>
                         )}
                         {listing.href && (
@@ -293,6 +271,15 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                       </div>
                     );
                   })
+                ) : fallbackFullyBookedPrice !== null ? (
+                  <p className="mt-1 text-xl font-semibold">
+                    {formatPhpPrice(fallbackFullyBookedPrice)}
+                    {cheapest === "FullyBooked-Data" && (
+                      <span className="ml-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                        Cheapest offer
+                      </span>
+                    )}
+                  </p>
                 ) : (
                   <p className="mt-1 text-xl font-semibold">No listing</p>
                 )}
