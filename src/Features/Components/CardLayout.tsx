@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { BookData } from "../Types/book";
+import { formatPhpPrice } from "../../lib/prices";
 import BookmarkButton from "./BookmarkButton";
 import ModalBookDetails from "./ModalBookDetails";
 
@@ -36,7 +37,7 @@ function CardLayout({ book }: CardLayoutProps) {
             <div>
               <dt className="inline font-medium">Listed price: </dt>
               <dd className="inline">
-                {book.price === null ? "Not listed" : book.price}
+                {book.price === null ? "Not listed" : formatPhpPrice(book.price)}
                 <span className="ml-1 text-xs">({book.source})</span>
               </dd>
             </div>
