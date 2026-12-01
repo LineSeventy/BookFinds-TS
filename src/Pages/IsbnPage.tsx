@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useBookmarks } from "../Features/Hooks/useBookmarks";
 import type { BookData } from "../Features/Types/book";
+import { isbnSearchPattern, normalizeIsbn } from "../lib/isbn";
 import { supabase } from "../lib/supabaseClient";
 
 type Listing = {
@@ -47,7 +48,7 @@ function displayPrice(price: Listing["price"]): string {
 
 function IsbnPage() {
   const { isbnNumber = "" } = useParams();
-  const isbn = isbnNumber.trim();
+  const isbn = normalizeIsbn(isbnNumber);
   const {
     error: bookmarkError,
     isBookmarked,
@@ -70,17 +71,13 @@ function IsbnPage() {
           supabase
             .from("NBS-DB")
             .select("*")
-            .eq("isbn", isbn)
-            .limit(1)
-            .abortSignal(controller.signal)
-            .maybeSingle(),
+            .ilike("isbn", isbnSearchPattern(isbn))
+            .abortSignal(controller.signal),
           supabase
             .from("FullyBooked-Data")
             .select("*")
-            .eq("isbn", isbn)
-            .limit(1)
-            .abortSignal(controller.signal)
-            .maybeSingle(),
+            .ilike("isbn", isbnSearchPattern(isbn))
+            .abortSignal(controller.signal),
         ]);
 
         if (controller.signal.aborted) return;
@@ -94,8 +91,14 @@ function IsbnPage() {
         setResult({
           isbn,
           loading: false,
-          nbs: nbsResult.data as Listing | null,
-          fullyBooked: fullyBookedResult.data as Listing | null,
+          nbs:
+            (nbsResult.data as Listing[] | null)?.find(
+              (listing) => normalizeIsbn(listing.isbn ?? "") === isbn,
+            ) ?? null,
+          fullyBooked:
+            (fullyBookedResult.data as Listing[] | null)?.find(
+              (listing) => normalizeIsbn(listing.isbn ?? "") === isbn,
+            ) ?? null,
           error: queryErrors.length > 0 ? queryErrors.join(" ") : null,
         });
       } catch (fetchError: unknown) {
@@ -119,8 +122,9 @@ function IsbnPage() {
     return () => controller.abort();
   }, [isbn]);
 
-  const isLoading = result.isbn !== isbn || result.loading;
-  const book = result.nbs ?? result.fullyBooked;
+  const isLoading = Boolean(isbn) && (result.isbn !== isbn || result.loading);
+  const book =
+    result.isbn === isbn ? result.nbs ?? result.fullyBooked : null;
   const bookmarkBook: BookData | null = book
     ? {
         id: typeof book.id === "number" ? book.id : 0,
@@ -130,7 +134,7 @@ function IsbnPage() {
         href: book.href ?? "",
         author: book.author ?? "",
         price: parsePrice(book.price) ?? 0,
-        isbn: book.isbn || isbn,
+        isbn: normalizeIsbn(book.isbn || isbn),
         stock:
           book.stock ??
           (book.out_of_stock === undefined ? false : !book.out_of_stock),
@@ -238,7 +242,7 @@ function IsbnPage() {
                       ISBN
                     </dt>
                     <dd className="break-all text-slate-900 dark:text-slate-100">
-                      {book.isbn || isbn}
+                      {normalizeIsbn(book.isbn || isbn)}
                     </dd>
                   </div>
                   {book.stock !== undefined && book.stock !== null && (

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { isbnSearchPattern, normalizeIsbn } from "../../lib/isbn";
 import { supabase } from "../../lib/supabaseClient";
 import { useBookmarks } from "../Hooks/useBookmarks";
 import type { BookData } from "../Types/book";
 
 type StoreListing = {
   id?: number | string;
+  isbn?: string;
   price?: number | string | null;
   href?: string | null;
 };
@@ -21,7 +23,8 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
   const [fullyBookedListings, setFullyBookedListings] = useState<StoreListing[]>([]);
   const [priceLoading, setPriceLoading] = useState(true);
   const [priceError, setPriceError] = useState<string | null>(null);
-  const searchTerm = encodeURIComponent(`${book.title} ${book.isbn}`);
+  const isbn = normalizeIsbn(book.isbn);
+  const searchTerm = encodeURIComponent(`${book.title} ${isbn}`);
   const nationalBookstoreUrl = `https://www.nationalbookstore.com/search?q=${searchTerm}`;
   const fullyBookedUrl = `https://www.fullybookedonline.com/catalogsearch/result/?q=${searchTerm}`;
 
@@ -41,21 +44,27 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
         const [nbsResult, fullyBookedResult] = await Promise.all([
           supabase
             .from("NBS-DB")
-            .select("id, price, href")
-            .eq("isbn", book.isbn)
+            .select("id, isbn, price, href")
+            .ilike("isbn", isbnSearchPattern(isbn))
             .abortSignal(controller.signal),
           supabase
             .from("FullyBooked-Data")
-            .select("price, href")
-            .eq("isbn", book.isbn)
+            .select("isbn, price, href")
+            .ilike("isbn", isbnSearchPattern(isbn))
             .abortSignal(controller.signal),
         ]);
 
         if (controller.signal.aborted) return;
 
-        setNbsListings((nbsResult.data as StoreListing[] | null) ?? []);
+        setNbsListings(
+          ((nbsResult.data as StoreListing[] | null) ?? []).filter(
+            (listing) => normalizeIsbn(listing.isbn ?? "") === isbn,
+          ),
+        );
         setFullyBookedListings(
-          (fullyBookedResult.data as StoreListing[] | null) ?? [],
+          ((fullyBookedResult.data as StoreListing[] | null) ?? []).filter(
+            (listing) => normalizeIsbn(listing.isbn ?? "") === isbn,
+          ),
         );
         const errors = [
           nbsResult.error && `NBS-DB: ${nbsResult.error.message}`,
@@ -77,10 +86,10 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
       }
     }
 
-    if (book.isbn) void fetchPriceComparison();
+    if (isbn) void fetchPriceComparison();
 
     return () => controller.abort();
-  }, [book.isbn]);
+  }, [book.isbn, isbn]);
 
   const bookmarked = isBookmarked(book);
 
@@ -173,7 +182,7 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
             </div>
             <div>
               <dt className="font-medium text-slate-500 dark:text-slate-400">ISBN</dt>
-              <dd>{book.isbn}</dd>
+              <dd>{isbn}</dd>
             </div>
             <div>
               <dt className="font-medium text-slate-500 dark:text-slate-400">Availability</dt>
