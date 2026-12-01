@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { normalizeIsbn } from "../../lib/isbn";
 import type { BookData } from "../Types/book";
 
 const STORAGE_KEY = "bookfinds-bookmarks";
@@ -7,7 +8,7 @@ const CHANGE_EVENT = "bookfinds-bookmarks-change";
 export function getBookmarkKey(
   book: Pick<BookData, "id" | "isbn" | "source">,
 ): string {
-  const normalizedIsbn = book.isbn.replace(/[\s-]/g, "").toUpperCase();
+  const normalizedIsbn = normalizeIsbn(book.isbn);
   return normalizedIsbn || `${book.source}:${book.id}`;
 }
 
@@ -31,6 +32,7 @@ function readBookmarks(): BookData[] {
 
   return parsed.map((book) => ({
     ...book,
+    isbn: normalizeIsbn(book.isbn),
     source:
       book.source === "FullyBooked-Data" ? "FullyBooked-Data" : "NBS-DB",
     stored_image_url:
@@ -119,7 +121,7 @@ export function useBookmarks() {
             ? currentBookmarks.filter(
                 (savedBook) => getBookmarkKey(savedBook) !== key,
               )
-            : [...currentBookmarks, book],
+            : [...currentBookmarks, { ...book, isbn: normalizeIsbn(book.isbn) }],
         );
       } catch (readError: unknown) {
         setBookmarkState((currentState) => ({

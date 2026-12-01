@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { isbnSearchPattern, normalizeIsbn } from "./isbn";
 import type { BookData } from "../Features/Types/book";
 
 export type BookSearchColumn = "title" | "author" | "isbn";
@@ -25,7 +26,7 @@ function normalizeRecord(
   source: StoreName,
   index: number,
 ): BookData {
-  const isbn = asText(record.isbn);
+  const isbn = normalizeIsbn(asText(record.isbn));
   const rawId = record.id;
 
   return {
@@ -46,14 +47,10 @@ function normalizeRecord(
   };
 }
 
-function isbnKey(isbn: string): string {
-  return isbn.replace(/[\s-]/g, "").toUpperCase();
-}
-
 function normalizeSearchValue(value: string, column: BookSearchColumn): string {
   const normalized = value.normalize("NFD").replace(/\p{Diacritic}/gu, "");
   return column === "isbn"
-    ? normalized.replace(/[^a-zA-Z0-9]/g, "").toLowerCase()
+    ? normalizeIsbn(normalized).toLowerCase()
     : normalized.toLowerCase().trim();
 }
 
@@ -110,7 +107,7 @@ function mergeBooks(
   const merged = new Map<string, BookData>();
 
   for (const book of [...nbsBooks, ...fullyBookedBooks]) {
-    const key = isbnKey(book.isbn) || `${book.source}:${book.id}`;
+    const key = normalizeIsbn(book.isbn) || `${book.source}:${book.id}`;
     const existing = merged.get(key);
     if (!existing) {
       merged.set(key, book);
@@ -141,6 +138,8 @@ async function fetchTableBooks(
   signal: AbortSignal,
   fuzzy = false,
 ): Promise<BookData[]> {
+  if (column === "isbn" && !normalizeIsbn(query)) return [];
+
   const records: BookData[] = [];
   const batchSize = 1000;
 
@@ -164,14 +163,13 @@ async function fetchTableBooks(
           })
           .join(",");
         request = request.or(filters);
+      } else if (column === "isbn") {
+        request = request.ilike(column, isbnSearchPattern(query));
       } else {
-        request =
-          column === "isbn"
-            ? request.eq(column, query)
-            : request.ilike(
-                column,
-                `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`,
-              );
+        request = request.ilike(
+          column,
+          `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`,
+        );
       }
     }
 
@@ -188,7 +186,9 @@ async function fetchTableBooks(
     if (rows.length < batchSize) break;
   }
 
-  return records;
+  return column === "isbn" && !fuzzy
+    ? records.filter((book) => normalizeIsbn(book.isbn) === normalizeIsbn(query))
+    : records;
 }
 
 export async function fetchBookCatalog(
