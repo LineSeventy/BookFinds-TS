@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import BookmarkButton from "../Features/Components/BookmarkButton";
 import type { BookData } from "../Features/Types/book";
+import NotFoundPage from "./404Page";
 import { isbnSearchPattern, normalizeIsbn } from "../lib/isbn";
 import { supabase } from "../lib/supabaseClient";
 
@@ -49,6 +50,7 @@ function displayPrice(price: Listing["price"]): string {
 function IsbnPage() {
   const { isbnNumber = "" } = useParams();
   const isbn = normalizeIsbn(isbnNumber);
+  const isValidIsbn = /^(?:\d{9}[\dX]|\d{13})$/.test(isbn);
   const [result, setResult] = useState<SearchResult>({
     isbn: "",
     loading: true,
@@ -112,10 +114,12 @@ function IsbnPage() {
       }
     }
 
-    if (isbn) void fetchListings();
+    if (isValidIsbn) void fetchListings();
 
     return () => controller.abort();
-  }, [isbn]);
+  }, [isbn, isValidIsbn]);
+
+  if (!isValidIsbn) return <NotFoundPage />;
 
   const isLoading = Boolean(isbn) && (result.isbn !== isbn || result.loading);
   const book =
@@ -137,6 +141,7 @@ function IsbnPage() {
         source: result.nbs ? "NBS-DB" : "FullyBooked-Data",
       }
     : null;
+
   const nbsPrice = parsePrice(result.nbs?.price);
   const fullyBookedPrice = parsePrice(result.fullyBooked?.price);
   const lowerPrice =
