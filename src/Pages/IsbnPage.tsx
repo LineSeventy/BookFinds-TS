@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { useBookmarks } from "../Features/Hooks/useBookmarks";
+import BookmarkButton from "../Features/Components/BookmarkButton";
 import type { BookData } from "../Features/Types/book";
+import NotFoundPage from "./404Page";
+import { isbnSearchPattern, normalizeIsbn } from "../lib/isbn";
 import { supabase } from "../lib/supabaseClient";
 
 type Listing = {
@@ -47,12 +49,8 @@ function displayPrice(price: Listing["price"]): string {
 
 function IsbnPage() {
   const { isbnNumber = "" } = useParams();
-  const isbn = isbnNumber.trim();
-  const {
-    error: bookmarkError,
-    isBookmarked,
-    toggleBookmark,
-  } = useBookmarks();
+  const isbn = normalizeIsbn(isbnNumber);
+  const isValidIsbn = /^(?:\d{9}[\dX]|\d{13})$/.test(isbn);
   const [result, setResult] = useState<SearchResult>({
     isbn: "",
     loading: true,
@@ -70,17 +68,13 @@ function IsbnPage() {
           supabase
             .from("NBS-DB")
             .select("*")
-            .eq("isbn", isbn)
-            .limit(1)
-            .abortSignal(controller.signal)
-            .maybeSingle(),
+            .ilike("isbn", isbnSearchPattern(isbn))
+            .abortSignal(controller.signal),
           supabase
             .from("FullyBooked-Data")
             .select("*")
-            .eq("isbn", isbn)
-            .limit(1)
-            .abortSignal(controller.signal)
-            .maybeSingle(),
+            .ilike("isbn", isbnSearchPattern(isbn))
+            .abortSignal(controller.signal),
         ]);
 
         if (controller.signal.aborted) return;
@@ -94,8 +88,14 @@ function IsbnPage() {
         setResult({
           isbn,
           loading: false,
-          nbs: nbsResult.data as Listing | null,
-          fullyBooked: fullyBookedResult.data as Listing | null,
+          nbs:
+            (nbsResult.data as Listing[] | null)?.find(
+              (listing) => normalizeIsbn(listing.isbn ?? "") === isbn,
+            ) ?? null,
+          fullyBooked:
+            (fullyBookedResult.data as Listing[] | null)?.find(
+              (listing) => normalizeIsbn(listing.isbn ?? "") === isbn,
+            ) ?? null,
           error: queryErrors.length > 0 ? queryErrors.join(" ") : null,
         });
       } catch (fetchError: unknown) {
@@ -114,13 +114,16 @@ function IsbnPage() {
       }
     }
 
-    if (isbn) void fetchListings();
+    if (isValidIsbn) void fetchListings();
 
     return () => controller.abort();
-  }, [isbn]);
+  }, [isbn, isValidIsbn]);
 
-  const isLoading = result.isbn !== isbn || result.loading;
-  const book = result.nbs ?? result.fullyBooked;
+  if (!isValidIsbn) return <NotFoundPage />;
+
+  const isLoading = Boolean(isbn) && (result.isbn !== isbn || result.loading);
+  const book =
+    result.isbn === isbn ? result.nbs ?? result.fullyBooked : null;
   const bookmarkBook: BookData | null = book
     ? {
         id: typeof book.id === "number" ? book.id : 0,
@@ -130,7 +133,7 @@ function IsbnPage() {
         href: book.href ?? "",
         author: book.author ?? "",
         price: parsePrice(book.price) ?? 0,
-        isbn: book.isbn || isbn,
+        isbn: normalizeIsbn(book.isbn || isbn),
         stock:
           book.stock ??
           (book.out_of_stock === undefined ? false : !book.out_of_stock),
@@ -138,6 +141,7 @@ function IsbnPage() {
         source: result.nbs ? "NBS-DB" : "FullyBooked-Data",
       }
     : null;
+
   const nbsPrice = parsePrice(result.nbs?.price);
   const fullyBookedPrice = parsePrice(result.fullyBooked?.price);
   const lowerPrice =
@@ -215,21 +219,7 @@ function IsbnPage() {
                 </p>
                 {bookmarkBook && (
                   <div className="mt-4">
-                    <button
-                      type="button"
-                      aria-pressed={isBookmarked(bookmarkBook.isbn)}
-                      onClick={() => toggleBookmark(bookmarkBook)}
-                      className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                    >
-                      {isBookmarked(bookmarkBook.isbn)
-                        ? "Remove bookmark"
-                        : "Bookmark"}
-                    </button>
-                    {bookmarkError && (
-                      <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
-                        Could not update bookmark: {bookmarkError}
-                      </p>
-                    )}
+                    <BookmarkButton book={bookmarkBook} />
                   </div>
                 )}
                 <dl className="mt-6 grid gap-4 text-sm">
@@ -238,7 +228,7 @@ function IsbnPage() {
                       ISBN
                     </dt>
                     <dd className="break-all text-slate-900 dark:text-slate-100">
-                      {book.isbn || isbn}
+                      {normalizeIsbn(book.isbn || isbn)}
                     </dd>
                   </div>
                   {book.stock !== undefined && book.stock !== null && (

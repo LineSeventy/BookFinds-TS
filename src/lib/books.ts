@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { isbnSearchPattern, normalizeIsbn } from "./isbn";
 import type { BookData } from "../Features/Types/book";
 
 export type BookSearchColumn = "title" | "author" | "isbn";
@@ -25,7 +26,7 @@ function normalizeRecord(
   source: StoreName,
   index: number,
 ): BookData {
-  const isbn = asText(record.isbn);
+  const isbn = normalizeIsbn(asText(record.isbn));
   const rawId = record.id;
 
   return {
@@ -46,14 +47,10 @@ function normalizeRecord(
   };
 }
 
-function isbnKey(isbn: string): string {
-  return isbn.replace(/[\s-]/g, "").toUpperCase();
-}
-
 function normalizeSearchValue(value: string, column: BookSearchColumn): string {
   const normalized = value.normalize("NFD").replace(/\p{Diacritic}/gu, "");
   return column === "isbn"
-    ? normalized.replace(/[^a-zA-Z0-9]/g, "").toLowerCase()
+    ? normalizeIsbn(normalized).toLowerCase()
     : normalized.toLowerCase().trim();
 }
 
@@ -110,7 +107,7 @@ function mergeBooks(
   const merged = new Map<string, BookData>();
 
   for (const book of [...nbsBooks, ...fullyBookedBooks]) {
-    const key = isbnKey(book.isbn) || `${book.source}:${book.id}`;
+    const key = normalizeIsbn(book.isbn) || `${book.source}:${book.id}`;
     const existing = merged.get(key);
     if (!existing) {
       merged.set(key, book);
@@ -141,6 +138,8 @@ async function fetchTableBooks(
   signal: AbortSignal,
   fuzzy = false,
 ): Promise<BookData[]> {
+  if (column === "isbn" && !normalizeIsbn(query)) return [];
+
   const records: BookData[] = [];
   const batchSize = 1000;
 
@@ -164,14 +163,13 @@ async function fetchTableBooks(
           })
           .join(",");
         request = request.or(filters);
+      } else if (column === "isbn") {
+        request = request.ilike(column, isbnSearchPattern(query));
       } else {
-        request =
-          column === "isbn"
-            ? request.eq(column, query)
-            : request.ilike(
-                column,
-                `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`,
-              );
+        request = request.ilike(
+          column,
+          `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`,
+        );
       }
     }
 
@@ -188,7 +186,9 @@ async function fetchTableBooks(
     if (rows.length < batchSize) break;
   }
 
-  return records;
+  return column === "isbn" && !fuzzy
+    ? records.filter((book) => normalizeIsbn(book.isbn) === normalizeIsbn(query))
+    : records;
 }
 
 export async function fetchBookCatalog(
@@ -233,4 +233,58 @@ export async function fetchBookCatalog(
         a.book.title.localeCompare(b.book.title),
     )
     .map(({ book }) => book);
+}
+
+async function fetchBooksForIsbns(
+  table: StoreName,
+  isbns: string[],
+  signal: AbortSignal,
+): Promise<BookData[]> {
+  const filters = isbns
+    .map((isbn) => `isbn.ilike.${isbnSearchPattern(isbn)}`)
+    .join(",");
+  const requestedIsbns = new Set(isbns);
+  const records: BookData[] = [];
+  const batchSize = 1000;
+
+  for (let offset = 0; ; offset += batchSize) {
+    const { data, error } = await supabase
+      .from(table)
+      .select("*")
+      .or(filters)
+      .order("title", { ascending: true })
+      .range(offset, offset + batchSize - 1)
+      .abortSignal(signal);
+
+    if (signal.aborted) return [];
+    if (error) throw new Error(`${table}: ${error.message}`);
+
+    const rows = (data ?? []) as Record<string, unknown>[];
+    records.push(
+      ...rows
+        .map((record, index) =>
+          normalizeRecord(record, table, offset + index),
+        )
+        .filter((book) => requestedIsbns.has(normalizeIsbn(book.isbn))),
+    );
+    if (rows.length < batchSize) break;
+  }
+
+  return records;
+}
+
+export async function fetchBooksByIsbn(
+  isbns: string[],
+  signal: AbortSignal,
+): Promise<BookData[]> {
+  const uniqueIsbns = [...new Set(isbns.map(normalizeIsbn).filter(Boolean))];
+  if (uniqueIsbns.length === 0) return [];
+
+  const [nbsBooks, fullyBookedBooks] = await Promise.all([
+    fetchBooksForIsbns("NBS-DB", uniqueIsbns, signal),
+    fetchBooksForIsbns("FullyBooked-Data", uniqueIsbns, signal),
+  ]);
+
+  if (signal.aborted) return [];
+  return mergeBooks(nbsBooks, fullyBookedBooks);
 }

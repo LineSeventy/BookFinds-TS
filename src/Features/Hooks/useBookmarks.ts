@@ -1,155 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useContext } from "react";
 import type { BookData } from "../Types/book";
 
-const STORAGE_KEY = "bookfinds-bookmarks";
-const CHANGE_EVENT = "bookfinds-bookmarks-change";
+export type BookmarkContextValue = {
+  bookmarks: BookData[];
+  loading: boolean;
+  error: string | null;
+  isBookmarked: (book: BookData) => boolean;
+  toggleBookmark: (book: BookData) => Promise<void>;
+  removeBookmark: (book: BookData) => Promise<void>;
+};
 
-function readBookmarks(): BookData[] {
-  const savedBookmarks = window.localStorage.getItem(STORAGE_KEY);
-  if (!savedBookmarks) return [];
+export const BookmarkContext = createContext<
+  BookmarkContextValue | undefined
+>(undefined);
 
-  const parsed: unknown = JSON.parse(savedBookmarks);
-  if (
-    !Array.isArray(parsed) ||
-    !parsed.every(
-      (book): book is BookData =>
-        typeof book === "object" &&
-        book !== null &&
-        "isbn" in book &&
-        typeof book.isbn === "string",
-    )
-  ) {
-    throw new Error("Saved bookmarks have an invalid format.");
+export function useBookmarks(): BookmarkContextValue {
+  const context = useContext(BookmarkContext);
+  if (!context) {
+    throw new Error("useBookmarks must be inside <BookmarkProvider>");
   }
-
-  return parsed.map((book) => ({
-    ...book,
-    source:
-      book.source === "FullyBooked-Data" ? "FullyBooked-Data" : "NBS-DB",
-    stored_image_url:
-      typeof book.stored_image_url === "string" ? book.stored_image_url : "",
-    href: typeof book.href === "string" ? book.href : "",
-    title: typeof book.title === "string" ? book.title : "",
-    author: typeof book.author === "string" ? book.author : "",
-    price:
-      typeof book.price === "number" || typeof book.price === "string"
-        ? book.price
-        : null,
-    stock: typeof book.stock === "boolean" ? book.stock : false,
-    description:
-      typeof book.description === "string" ? book.description : "",
-  }));
-}
-
-export function useBookmarks() {
-  const [bookmarkState, setBookmarkState] = useState<{
-    bookmarks: BookData[];
-    error: string | null;
-  }>(() => {
-    try {
-      return { bookmarks: readBookmarks(), error: null };
-    } catch (readError: unknown) {
-      return {
-        bookmarks: [],
-        error:
-          readError instanceof Error
-            ? readError.message
-            : "Unable to read saved bookmarks.",
-      };
-    }
-  });
-
-  const refreshBookmarks = useCallback(() => {
-    try {
-      setBookmarkState({ bookmarks: readBookmarks(), error: null });
-    } catch (readError: unknown) {
-      setBookmarkState((currentState) => ({
-        ...currentState,
-        error:
-          readError instanceof Error
-            ? readError.message
-            : "Unable to read saved bookmarks.",
-      }));
-    }
-  }, []);
-
-  useEffect(() => {
-    window.addEventListener(CHANGE_EVENT, refreshBookmarks);
-    window.addEventListener("storage", refreshBookmarks);
-
-    return () => {
-      window.removeEventListener(CHANGE_EVENT, refreshBookmarks);
-      window.removeEventListener("storage", refreshBookmarks);
-    };
-  }, [refreshBookmarks]);
-
-  const saveBookmarks = useCallback((nextBookmarks: BookData[]) => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextBookmarks));
-      setBookmarkState({ bookmarks: nextBookmarks, error: null });
-      window.dispatchEvent(new Event(CHANGE_EVENT));
-    } catch (saveError: unknown) {
-      setBookmarkState((currentState) => ({
-        ...currentState,
-        error:
-          saveError instanceof Error
-            ? saveError.message
-            : "Unable to save bookmarks.",
-      }));
-    }
-  }, []);
-
-  const toggleBookmark = useCallback(
-    (book: BookData) => {
-      try {
-        const currentBookmarks = readBookmarks();
-        const isSaved = currentBookmarks.some(
-          (savedBook) => savedBook.isbn === book.isbn,
-        );
-        saveBookmarks(
-          isSaved
-            ? currentBookmarks.filter((savedBook) => savedBook.isbn !== book.isbn)
-            : [...currentBookmarks, book],
-        );
-      } catch (readError: unknown) {
-        setBookmarkState((currentState) => ({
-          ...currentState,
-          error:
-            readError instanceof Error
-              ? readError.message
-              : "Unable to update saved bookmarks.",
-        }));
-      }
-    },
-    [saveBookmarks],
-  );
-
-  const removeBookmark = useCallback(
-    (isbn: string) => {
-      try {
-        const currentBookmarks = readBookmarks();
-        saveBookmarks(
-          currentBookmarks.filter((savedBook) => savedBook.isbn !== isbn),
-        );
-      } catch (readError: unknown) {
-        setBookmarkState((currentState) => ({
-          ...currentState,
-          error:
-            readError instanceof Error
-              ? readError.message
-              : "Unable to remove saved bookmark.",
-        }));
-      }
-    },
-    [saveBookmarks],
-  );
-
-  return {
-    bookmarks: bookmarkState.bookmarks,
-    error: bookmarkState.error,
-    isBookmarked: (isbn: string) =>
-      bookmarkState.bookmarks.some((book) => book.isbn === isbn),
-    toggleBookmark,
-    removeBookmark,
-  };
+  return context;
 }

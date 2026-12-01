@@ -10,6 +10,7 @@ import { LoginPage } from "./Pages/LoginPage";
 import IsbnPage from "./Pages/IsbnPage";
 import Bookmark from "./Pages/Bookmark";
 import About from "./Pages/About";
+import NotFoundPage from "./Pages/404Page";
 
 function app() {
   return (
@@ -18,13 +19,14 @@ function app() {
         <Route element={<RootLayout />}>
           <Route path="/" element={<Home />} />
           <Route path="/books" element={<Books />} />
-          <Route path="/bookmark" element={<Bookmark />} />
           <Route path="/about" element={<About />} />
           <Route path="/signUp" element={<SignUp />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/:isbnNumber" element={<IsbnPage />} />
+          <Route path="*" element={<NotFoundPage />} />
 
           <Route element={<ProtectedRoute />}>
+            <Route path="/bookmark" element={<Bookmark />} />
             <Route path="/profile" element={<Profile />} />
           </Route>
         </Route>

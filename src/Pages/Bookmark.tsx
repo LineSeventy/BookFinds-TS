@@ -2,7 +2,7 @@ import CardLayout from "../Features/Components/CardLayout";
 import { useBookmarks } from "../Features/Hooks/useBookmarks";
 
 function Bookmark() {
-  const { bookmarks, error } = useBookmarks();
+  const { bookmarks, error, loading } = useBookmarks();
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-100 via-blue-50 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
@@ -11,8 +11,14 @@ function Bookmark() {
           Bookmarks
         </h1>
         <p className="mt-2 text-slate-600 dark:text-slate-400">
-          Your saved books are stored on this device.
+          Your saved books are synced to your account.
         </p>
+
+        {loading && (
+          <p className="mt-6 text-slate-600 dark:text-slate-400">
+            Loading your bookmarks...
+          </p>
+        )}
 
         {error && (
           <p
@@ -23,7 +29,7 @@ function Bookmark() {
           </p>
         )}
 
-        {!error && bookmarks.length === 0 && (
+        {!loading && !error && bookmarks.length === 0 && (
           <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               No bookmarks yet
@@ -34,10 +40,10 @@ function Bookmark() {
           </section>
         )}
 
-        {bookmarks.length > 0 && (
+        {!loading && bookmarks.length > 0 && (
           <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {bookmarks.map((book) => (
-              <CardLayout key={book.isbn} book={book} />
+              <CardLayout key={`${book.source}:${book.isbn}`} book={book} />
             ))}
           </ul>
         )}

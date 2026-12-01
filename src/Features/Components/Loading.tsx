@@ -21,9 +21,11 @@ const Loading = ({
       <div className="flex flex-col items-center gap-4 rounded-2xl border border-white/80 bg-white/80 px-10 py-8 shadow-lg shadow-slate-200/60 backdrop-blur dark:border-slate-700/80 dark:bg-slate-900/80 dark:shadow-black/30">
         <span
           aria-hidden="true"
-          className="size-11 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600 motion-reduce:animate-none"
+          className="size-11 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600 "
         />
-        <p className="text-sm font-medium text-slate-600 dark:text-slate-300">{message}</p>
+        <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+          {message}
+        </p>
       </div>
     </div>
   );
