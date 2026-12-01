@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { isbnSearchPattern, normalizeIsbn } from "../../lib/isbn";
-import { cheapestOffer, formatPhpPrice, parseNumericPrice } from "../../lib/prices";
+import {
+  cheapestOffer,
+  formatPhpPrice,
+  parseNumericPrice,
+} from "../../lib/prices";
 import { supabase } from "../../lib/supabaseClient";
 import BookmarkButton from "./BookmarkButton";
 import type { BookData } from "../Types/book";
@@ -107,8 +111,7 @@ async function fetchOpenLibraryMetadata(
   return queueOpenLibraryRequest(signal, async () => {
     const params = new URLSearchParams({
       q: `isbn:${isbn}`,
-      fields:
-        "title,author_name,first_publish_year,cover_i,first_sentence",
+      fields: "title,author_name,first_publish_year,cover_i,first_sentence",
       limit: "1",
     });
     const response = await fetch(
@@ -153,7 +156,9 @@ async function fetchOpenLibraryMetadata(
 function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [nbsListings, setNbsListings] = useState<StoreListing[]>([]);
-  const [fullyBookedListings, setFullyBookedListings] = useState<StoreListing[]>([]);
+  const [fullyBookedListings, setFullyBookedListings] = useState<
+    StoreListing[]
+  >([]);
   const [priceLoading, setPriceLoading] = useState(true);
   const [priceError, setPriceError] = useState<string | null>(null);
   const [openLibraryLookup, setOpenLibraryLookup] =
@@ -168,21 +173,21 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
     openLibraryLookup?.isbn === isbn ? openLibraryLookup : null;
   const openLibraryMetadata = currentLookup?.metadata ?? null;
   const metadataLoading =
-    Boolean(isbn && needsOpenLibraryMetadata) &&
-    !currentLookup;
+    Boolean(isbn && needsOpenLibraryMetadata) && !currentLookup;
   const metadataError =
     currentLookup?.status === "error" ? currentLookup.error : null;
   const searchTerm = encodeURIComponent(`${book.title} ${isbn}`);
   const nationalBookstoreUrl = `https://www.nationalbookstore.com/search?q=${searchTerm}`;
   const fullyBookedUrl = `https://www.fullybookedonline.com/catalogsearch/result/?q=${searchTerm}`;
-  const title = book.title.trim() || openLibraryMetadata?.title || "Unknown title";
-  const author = book.author.trim() || openLibraryMetadata?.author || "Unknown author";
+  const title =
+    book.title.trim() || openLibraryMetadata?.title || "Unknown title";
+  const author =
+    book.author.trim() || openLibraryMetadata?.author || "Unknown author";
   const description =
     book.description.trim() ||
     openLibraryMetadata?.description ||
     "No description available.";
-  const coverUrl =
-    book.stored_image_url || openLibraryMetadata?.coverUrl || "";
+  const coverUrl = book.stored_image_url || openLibraryMetadata?.coverUrl || "";
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -218,10 +223,7 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
       });
 
     return () => controller.abort();
-  }, [
-    isbn,
-    needsOpenLibraryMetadata,
-  ]);
+  }, [isbn, needsOpenLibraryMetadata]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -342,32 +344,35 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
           <h3 className="text-2xl font-semibold">{title}</h3>
           <dl className="mt-4 grid gap-3 text-sm">
             <div>
-              <dt className="font-medium text-slate-500 dark:text-slate-400">Author</dt>
+              <dt className="font-medium text-slate-500 dark:text-slate-400">
+                Author
+              </dt>
               <dd>{author}</dd>
             </div>
+
             <div>
-              <dt className="font-medium text-slate-500 dark:text-slate-400">NBS-DB price</dt>
-              <dd>
-                {nbsPrice === null
-                  ? "Price not listed"
-                  : formatPhpPrice(nbsPrice)}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-medium text-slate-500 dark:text-slate-400">ISBN</dt>
+              <dt className="font-medium text-slate-500 dark:text-slate-400">
+                ISBN
+              </dt>
               <dd>{isbn}</dd>
             </div>
             <div>
-              <dt className="font-medium text-slate-500 dark:text-slate-400">Availability</dt>
+              <dt className="font-medium text-slate-500 dark:text-slate-400">
+                Availability
+              </dt>
               <dd>{book.stock ? "In stock" : "Out of stock"}</dd>
             </div>
             <div>
-              <dt className="font-medium text-slate-500 dark:text-slate-400">Description</dt>
+              <dt className="font-medium text-slate-500 dark:text-slate-400">
+                Description
+              </dt>
               <dd className="whitespace-pre-wrap">{description}</dd>
             </div>
             {openLibraryMetadata?.firstPublishYear && (
               <div>
-                <dt className="font-medium text-slate-500 dark:text-slate-400">First published</dt>
+                <dt className="font-medium text-slate-500 dark:text-slate-400">
+                  First published
+                </dt>
                 <dd>{openLibraryMetadata.firstPublishYear}</dd>
               </div>
             )}
@@ -378,7 +383,10 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
             </p>
           )}
           {metadataError && (
-            <p role="alert" className="mt-3 text-sm text-amber-700 dark:text-amber-300">
+            <p
+              role="alert"
+              className="mt-3 text-sm text-amber-700 dark:text-amber-300"
+            >
               Could not load additional details: {metadataError}
             </p>
           )}
@@ -412,7 +420,11 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                     return (
                       <div
                         key={listing.id ?? `${book.isbn}-nbs-${index}`}
-                        className={index > 0 ? "mt-3 border-t border-slate-200 pt-3 dark:border-slate-800" : "mt-1"}
+                        className={
+                          index > 0
+                            ? "mt-3 border-t border-slate-200 pt-3 dark:border-slate-800"
+                            : "mt-1"
+                        }
                       >
                         <p className="text-xl font-semibold">
                           {formatPhpPrice(listing.price)}
@@ -424,7 +436,8 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                         )}
                         {isLowest && savings !== null && (
                           <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                            Save {formatPhpPrice(savings)} vs {savingsComparedStore}
+                            Save {formatPhpPrice(savings)} vs{" "}
+                            {savingsComparedStore}
                           </p>
                         )}
                         {listing.href && (
@@ -471,7 +484,14 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                       listingPrice === lowestFullyBookedPrice;
 
                     return (
-                      <div key={listing.id ?? `${book.isbn}-${index}`} className={index > 0 ? "mt-3 border-t border-slate-200 pt-3 dark:border-slate-800" : "mt-1"}>
+                      <div
+                        key={listing.id ?? `${book.isbn}-${index}`}
+                        className={
+                          index > 0
+                            ? "mt-3 border-t border-slate-200 pt-3 dark:border-slate-800"
+                            : "mt-1"
+                        }
+                      >
                         <p className="text-xl font-semibold">
                           {formatPhpPrice(listing.price)}
                         </p>
@@ -482,7 +502,8 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                         )}
                         {isLowest && savings !== null && (
                           <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                            Save {formatPhpPrice(savings)} vs {savingsComparedStore}
+                            Save {formatPhpPrice(savings)} vs{" "}
+                            {savingsComparedStore}
                           </p>
                         )}
                         {listing.href && (
@@ -518,7 +539,10 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
               </div>
             </div>
             {priceError && (
-              <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
+              <p
+                role="alert"
+                className="mt-3 text-sm text-red-700 dark:text-red-300"
+              >
                 Could not load Fully Booked prices: {priceError}
               </p>
             )}
