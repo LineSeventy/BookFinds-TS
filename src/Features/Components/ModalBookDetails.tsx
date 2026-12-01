@@ -154,7 +154,7 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
               <dd>
                 {nbsPrice === null
                   ? "Price not listed"
-                  : formatPrice(nbsPrice)}
+                  : formatPhpPrice(nbsPrice)}
               </dd>
             </div>
             <div>
