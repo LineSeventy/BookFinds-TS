@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cheapestOffer, formatPhpPrice } from "../src/lib/prices";
+import { cheapestOffer, formatPhpPrice } from "../lib/prices";
 
 describe("formatPhpPrice", () => {
   it("formats numeric prices as Philippine pesos", () => {

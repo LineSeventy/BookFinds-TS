@@ -3,8 +3,8 @@
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { BookData } from "../src/Features/Types/book";
-import CardLayout from "../src/Features/Components/CardLayout";
+import type { BookData } from "../Features/Types/book";
+import CardLayout from "../Features/Components/CardLayout";
 
 vi.mock("../src/Features/Components/BookmarkButton", () => ({
   default: () => null,
