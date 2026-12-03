@@ -78,3 +78,6 @@ Search state is kept in the URL query parameters (`q`, `by`, and `page`) so sear
 | `npm run build`   | Type-check and create a production build |
 | `npm run preview` | Preview the production build locally     |
 | `npm run lint`    | Run ESLint                               |
+| `npm test`        | Run unit and component tests with Vitest |
+
+Run tests once in CI or before submitting changes with `npm test -- --run`.

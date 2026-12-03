@@ -58,6 +58,16 @@ function CardLayout({ book }: CardLayoutProps) {
             >
               More details
             </button>
+            {book.href && (
+              <a
+                href={book.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-medium text-blue-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:text-blue-300"
+              >
+                View listing
+              </a>
+            )}
             <BookmarkButton book={book} />
           </div>
         </div>
