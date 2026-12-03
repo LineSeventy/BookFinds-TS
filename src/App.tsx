@@ -22,7 +22,7 @@ function app() {
           <Route path="/about" element={<About />} />
           <Route path="/signUp" element={<SignUp />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/:isbnNumber" element={<IsbnPage />} />
+          <Route path="/books/:isbnNumber" element={<IsbnPage />} />
           <Route path="*" element={<NotFoundPage />} />
 
           <Route element={<ProtectedRoute />}>

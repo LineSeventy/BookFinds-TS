@@ -38,7 +38,7 @@ BookFinds is a book discovery app for browsing book listings and viewing details
    npm install
    ```
 
-2. Create a `.env.local` file in the project root and add your Supabase project URL and publishable/anon key:
+2. Copy `.env.example` to `.env.local` and replace the placeholders with your Supabase project URL and publishable/anon key:
 
    ```env
    VITE_SUPABASE_URL=https://your-project.supabase.co
@@ -53,11 +53,13 @@ BookFinds is a book discovery app for browsing book listings and viewing details
    npm run dev
    ```
 
-The Books page and search read from `NBS-DB` and `FullyBooked-Data`, merging records with the same ISBN into a single listing. Both tables must have `title` and `isbn` columns; `author`, `price`, `href`, `image_url`, `stored_image_url`, `stock` or `out_of_stock`, and `description` are used when available. Configure Supabase read access for both tables. Book details are looked up by ISBN in both tables so their prices and retailer links can be compared.
+The Books page and search read from the `NBS-DB` and `FullyBooked-Data` tables in your configured Supabase project, merging records with the same ISBN into a single listing. These rows are the app's catalog source; the app does not fetch retailer sites or include a data-import/synchronization job. Both tables must have `title` and `isbn` columns; `author`, `price`, `href`, `image_url`, `stored_image_url`, `stock` or `out_of_stock`, and `description` are used when available. Configure Supabase read access for both tables. Book details are looked up by ISBN in both tables so their prices and retailer links can be compared.
 
-Search state is kept in the URL query parameters (`q`, `by`, and `page`) so searches can be shared and restored after a refresh. Search first looks for direct matches and then tries fuzzy matching when none are found, helping recover results from small typos. ISBN detail pages are available at `/:isbnNumber`; they look up exact ISBN matches in both `NBS-DB` and `FullyBooked-Data` and compare the available prices. `FullyBooked-Data` must have an `isbn` column and a `price` column; `title`, `author`, `href`, and image/description fields are displayed when present.
+The freshness of prices depends on the process that updates those Supabase tables; this repository does not guarantee a refresh schedule. On the ISBN comparison page, a valid `updated_at` value on a store row is shown as its last-updated date. Treat this as the row's data timestamp, not independent confirmation that a retailer still honors the listed price. Keep that field current in your import process and provide it on both tables if you want dates to appear.
 
-Bookmarks are stored in a Supabase `bookmarks` table with `user_id`, `isbn`, and `created_at` columns. Enable row-level security and allow authenticated users to read, add, and remove only rows whose `user_id` matches their own account. A unique constraint on `(user_id, isbn)` prevents duplicate bookmarks.
+Search state is kept in the URL query parameters (`q`, `by`, and `page`) so searches can be shared and restored after a refresh. Search first looks for direct matches and then tries fuzzy matching when none are found, helping recover results from small typos. ISBN detail pages are available at `/books/:isbnNumber`; they look up exact ISBN matches in both `NBS-DB` and `FullyBooked-Data` and compare the available prices. `FullyBooked-Data` must have an `isbn` column and a `price` column; `title`, `author`, `href`, and image/description fields are displayed when present.
+
+Run [`supabase/bookmarks.sql`](./supabase/bookmarks.sql) in the Supabase SQL Editor to create the `bookmarks` table and its row-level security policies. Authenticated users can read, add, and remove only their own rows; a unique constraint on `(user_id, isbn)` prevents duplicate bookmarks.
 
 ## Routes
 
@@ -70,7 +72,7 @@ Bookmarks are stored in a Supabase `bookmarks` table with `user_id`, `isbn`, and
 | `/signUp`      | Sign up                           | Public                  |
 | `/login`       | Log in                            | Public                  |
 | `/profile`     | Profile                           | Requires authentication |
-| `/:isbnNumber` | Book details and price comparison | Public                  |
+| `/books/:isbnNumber` | Book details and price comparison | Public                  |
 
 ## Available scripts
 

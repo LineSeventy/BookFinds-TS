@@ -21,6 +21,7 @@ type Listing = {
   image_url?: string | null;
   href?: string | null;
   price?: number | string | null;
+  updated_at?: string | null;
   stock?: boolean | null;
   out_of_stock?: boolean | null;
   description?: string | null;
@@ -33,6 +34,15 @@ type SearchResult = {
   fullyBooked: Listing | null;
   error: string | null;
 };
+
+function formatUpdatedAt(value: string | null | undefined): string | null {
+  if (!value) return null;
+
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+
+  return new Intl.DateTimeFormat("en-PH", { dateStyle: "medium" }).format(date);
+}
 
 function IsbnPage() {
   const { isbnNumber = "" } = useParams();
@@ -264,41 +274,50 @@ function IsbnPage() {
                     otherStore: "National Book Store",
                     listing: result.fullyBooked,
                   },
-                ].map(({ source, name, otherStore, listing }) => (
-                  <article
-                    key={name}
-                    className="rounded-xl border border-slate-200 p-4 dark:border-slate-800"
-                  >
-                    <h3 className="font-medium text-slate-700 dark:text-slate-300">
-                      {name}
-                    </h3>
-                    <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-slate-100">
-                      {listing ? formatPhpPrice(listing.price) : "No listing"}
-                    </p>
-                    {lowerPrice === source && (
-                      <>
-                        <p className="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                          Lowest price
+                ].map(({ source, name, otherStore, listing }) => {
+                  const updatedAt = formatUpdatedAt(listing?.updated_at);
+
+                  return (
+                    <article
+                      key={name}
+                      className="rounded-xl border border-slate-200 p-4 dark:border-slate-800"
+                    >
+                      <h3 className="font-medium text-slate-700 dark:text-slate-300">
+                        {name}
+                      </h3>
+                      <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-slate-100">
+                        {listing ? formatPhpPrice(listing.price) : "No listing"}
+                      </p>
+                      {updatedAt && (
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          Last updated {updatedAt}
                         </p>
-                        {savings !== null && (
-                          <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                            Save {formatPhpPrice(savings)} vs {otherStore}
+                      )}
+                      {lowerPrice === source && (
+                        <>
+                          <p className="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                            Lowest price
                           </p>
-                        )}
-                      </>
-                    )}
-                    {listing?.href && (
-                      <a
-                        href={listing.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-3 inline-block text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
-                      >
-                        View listing
-                      </a>
-                    )}
-                  </article>
-                ))}
+                          {savings !== null && (
+                            <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                              Save {formatPhpPrice(savings)} vs {otherStore}
+                            </p>
+                          )}
+                        </>
+                      )}
+                      {listing?.href && (
+                        <a
+                          href={listing.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-3 inline-block text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
+                        >
+                          View listing
+                        </a>
+                      )}
+                    </article>
+                  );
+                })}
               </div>
               {lowerPrice === "Both stores" && (
                 <p className="mt-4 text-sm font-medium text-emerald-700 dark:text-emerald-300">

@@ -29,6 +29,7 @@ describe("IsbnPage price comparison", () => {
                 title: "Test Book",
                 author: "Test Author",
                 price: table === "NBS-DB" ? 100 : 150,
+                updated_at: "2025-01-15T00:00:00.000Z",
               },
             ],
             error: null,
@@ -40,9 +41,9 @@ describe("IsbnPage price comparison", () => {
 
   it("shows retailer names and the savings against the other store", async () => {
     render(
-      <MemoryRouter initialEntries={["/isbn/9780000000001"]}>
+      <MemoryRouter initialEntries={["/books/9780000000001"]}>
         <Routes>
-          <Route path="/isbn/:isbnNumber" element={<IsbnPage />} />
+          <Route path="/books/:isbnNumber" element={<IsbnPage />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -50,6 +51,7 @@ describe("IsbnPage price comparison", () => {
     expect(await screen.findByText("Lowest price")).toBeInTheDocument();
     expect(screen.getByText("National Book Store")).toBeInTheDocument();
     expect(screen.getByText("Fully Booked")).toBeInTheDocument();
+    expect(screen.getAllByText(/Last updated/)).toHaveLength(2);
     expect(
       screen.getByText(/Save ₱50\.00 vs Fully Booked/),
     ).toBeInTheDocument();

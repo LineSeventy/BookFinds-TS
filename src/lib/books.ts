@@ -137,13 +137,20 @@ async function fetchTableBooks(
   query: string,
   signal: AbortSignal,
   fuzzy = false,
+  maxRecords?: number,
 ): Promise<BookData[]> {
   if (column === "isbn" && !normalizeIsbn(query)) return [];
+  if (
+    maxRecords !== undefined &&
+    (!Number.isInteger(maxRecords) || maxRecords < 1)
+  ) {
+    throw new RangeError("maxRecords must be a positive integer.");
+  }
 
   const records: BookData[] = [];
-  const batchSize = 1000;
 
-  for (let offset = 0; ; offset += batchSize) {
+  for (let offset = 0; ; ) {
+    const batchSize = Math.min(1000, (maxRecords ?? 1000) - offset);
     let request = supabase
       .from(table)
       .select("*")
@@ -183,7 +190,13 @@ async function fetchTableBooks(
         normalizeRecord(record, table, offset + index),
       ),
     );
-    if (rows.length < batchSize) break;
+    if (
+      rows.length < batchSize ||
+      (maxRecords !== undefined && records.length >= maxRecords)
+    ) {
+      break;
+    }
+    offset += batchSize;
   }
 
   return column === "isbn" && !fuzzy
@@ -233,6 +246,66 @@ export async function fetchBookCatalog(
         a.book.title.localeCompare(b.book.title),
     )
     .map(({ book }) => book);
+}
+
+function uniqueBookCount(books: BookData[]): number {
+  return new Set(
+    books.map(
+      (book) =>
+        normalizeIsbn(book.isbn) || `${book.source}:${book.id}`,
+    ),
+  ).size;
+}
+
+export async function fetchBookCatalogPage(
+  page: number,
+  pageSize: number,
+  signal: AbortSignal,
+): Promise<{ books: BookData[]; hasMore: boolean }> {
+  if (!Number.isInteger(page) || page < 1) {
+    throw new RangeError("page must be a positive integer.");
+  }
+  if (!Number.isInteger(pageSize) || pageSize < 1) {
+    throw new RangeError("pageSize must be a positive integer.");
+  }
+
+  const start = (page - 1) * pageSize;
+  const end = start + pageSize;
+  const requiredUniqueCount = end + 1;
+  let recordLimit = requiredUniqueCount;
+
+  while (true) {
+    const [nbsBooks, fullyBookedBooks] = await Promise.all([
+      fetchTableBooks("NBS-DB", null, "", signal, false, recordLimit),
+      fetchTableBooks(
+        "FullyBooked-Data",
+        null,
+        "",
+        signal,
+        false,
+        recordLimit,
+      ),
+    ]);
+
+    if (signal.aborted) return { books: [], hasMore: false };
+
+    const nbsHasEnoughRecords =
+      uniqueBookCount(nbsBooks) >= requiredUniqueCount ||
+      nbsBooks.length < recordLimit;
+    const fullyBookedHasEnoughRecords =
+      uniqueBookCount(fullyBookedBooks) >= requiredUniqueCount ||
+      fullyBookedBooks.length < recordLimit;
+
+    if (nbsHasEnoughRecords && fullyBookedHasEnoughRecords) {
+      const mergedBooks = mergeBooks(nbsBooks, fullyBookedBooks);
+      return {
+        books: mergedBooks.slice(start, end),
+        hasMore: mergedBooks.length > end,
+      };
+    }
+
+    recordLimit *= 2;
+  }
 }
 
 async function fetchBooksForIsbns(

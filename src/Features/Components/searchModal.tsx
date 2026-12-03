@@ -151,7 +151,7 @@ function SearchModal({ onClose }: SearchModalProps) {
                 {items.map((book) => (
                   <li key={book.id}>
                     <Link
-                      to={`/${encodeURIComponent(book.isbn)}`}
+                      to={`/books/${encodeURIComponent(book.isbn)}`}
                       onClick={onClose}
                       className="flex min-w-0 gap-4 rounded-xl border border-slate-200 p-3 transition hover:border-blue-500 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:border-slate-800 dark:hover:bg-slate-800/60"
                     >
