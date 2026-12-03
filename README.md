@@ -2,6 +2,10 @@
 
 BookFinds is a book discovery app for browsing book listings and viewing details such as author, description, price, ISBN, and availability. The current app also includes account sign-up and login, a protected profile page, and a light/dark theme toggle.
 
+## Live demo
+
+[Try BookFinds](https://book-finds-ts-mu.vercel.app)
+
 ## Features
 
 - Browse and paginate book listings
