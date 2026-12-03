@@ -4,6 +4,11 @@ import BookmarkButton from "../Features/Components/BookmarkButton";
 import type { BookData } from "../Features/Types/book";
 import NotFoundPage from "./404Page";
 import { isbnSearchPattern, normalizeIsbn } from "../lib/isbn";
+import {
+  cheapestOffer,
+  formatPhpPrice,
+  parseNumericPrice,
+} from "../lib/prices";
 import { supabase } from "../lib/supabaseClient";
 
 type Listing = {
@@ -28,24 +33,6 @@ type SearchResult = {
   fullyBooked: Listing | null;
   error: string | null;
 };
-
-function parsePrice(price: Listing["price"]): number | null {
-  if (price === null || price === undefined || price === "") return null;
-  const parsed = typeof price === "number"
-    ? price
-    : Number(price.replace(/[^\d.-]/g, ""));
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function displayPrice(price: Listing["price"]): string {
-  const numericPrice = parsePrice(price);
-  if (numericPrice === null) return price ? String(price) : "Price not listed";
-
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: "PHP",
-  }).format(numericPrice);
-}
 
 function IsbnPage() {
   const { isbnNumber = "" } = useParams();
@@ -132,7 +119,7 @@ function IsbnPage() {
           book.stored_image_url ?? book.cover_url ?? book.image_url ?? "",
         href: book.href ?? "",
         author: book.author ?? "",
-        price: parsePrice(book.price) ?? 0,
+        price: parseNumericPrice(book.price) ?? 0,
         isbn: normalizeIsbn(book.isbn || isbn),
         stock:
           book.stock ??
@@ -142,16 +129,20 @@ function IsbnPage() {
       }
     : null;
 
-  const nbsPrice = parsePrice(result.nbs?.price);
-  const fullyBookedPrice = parsePrice(result.fullyBooked?.price);
+  const nbsPrice = parseNumericPrice(result.nbs?.price);
+  const fullyBookedPrice = parseNumericPrice(result.fullyBooked?.price);
   const lowerPrice =
-    nbsPrice === null || fullyBookedPrice === null
-      ? null
-      : nbsPrice < fullyBookedPrice
-        ? "NBS-DB"
-        : fullyBookedPrice < nbsPrice
-          ? "FullyBooked-Data"
-          : "Both stores";
+    cheapestOffer(nbsPrice, fullyBookedPrice) ??
+    (nbsPrice !== null && nbsPrice === fullyBookedPrice
+      ? "Both stores"
+      : null);
+  const savings =
+    lowerPrice !== null &&
+    lowerPrice !== "Both stores" &&
+    nbsPrice !== null &&
+    fullyBookedPrice !== null
+      ? Math.abs(nbsPrice - fullyBookedPrice)
+      : null;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-100 via-blue-50 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
@@ -261,9 +252,19 @@ function IsbnPage() {
               </h2>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {[
-                  { name: "NBS-DB", listing: result.nbs },
-                  { name: "FullyBooked-Data", listing: result.fullyBooked },
-                ].map(({ name, listing }) => (
+                  {
+                    source: "NBS-DB",
+                    name: "National Book Store",
+                    otherStore: "Fully Booked",
+                    listing: result.nbs,
+                  },
+                  {
+                    source: "FullyBooked-Data",
+                    name: "Fully Booked",
+                    otherStore: "National Book Store",
+                    listing: result.fullyBooked,
+                  },
+                ].map(({ source, name, otherStore, listing }) => (
                   <article
                     key={name}
                     className="rounded-xl border border-slate-200 p-4 dark:border-slate-800"
@@ -272,12 +273,19 @@ function IsbnPage() {
                       {name}
                     </h3>
                     <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-slate-100">
-                      {listing ? displayPrice(listing.price) : "No listing"}
+                      {listing ? formatPhpPrice(listing.price) : "No listing"}
                     </p>
-                    {lowerPrice === name && (
-                      <p className="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                        Lowest price
-                      </p>
+                    {lowerPrice === source && (
+                      <>
+                        <p className="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                          Lowest price
+                        </p>
+                        {savings !== null && (
+                          <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                            Save {formatPhpPrice(savings)} vs {otherStore}
+                          </p>
+                        )}
+                      </>
                     )}
                     {listing?.href && (
                       <a
