@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cheapestOffer, formatPhpPrice } from "../lib/prices";
+import { BOOK_SOURCES } from "../Features/Types/book";
 
 describe("formatPhpPrice", () => {
   it("formats numeric prices as Philippine pesos", () => {
@@ -9,8 +10,8 @@ describe("formatPhpPrice", () => {
 
 describe("cheapestOffer", () => {
   it("returns the store with the lower price", () => {
-    expect(cheapestOffer(100, 150)).toBe("NBS-DB");
-    expect(cheapestOffer(200, 150)).toBe("FullyBooked-Data");
+    expect(cheapestOffer(100, 150)).toBe(BOOK_SOURCES.nationalBookStore);
+    expect(cheapestOffer(200, 150)).toBe(BOOK_SOURCES.fullyBooked);
   });
 
   it("returns null when prices are equal or a price is missing", () => {

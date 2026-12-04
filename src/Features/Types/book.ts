@@ -1,3 +1,10 @@
+export const BOOK_SOURCES = {
+  nationalBookStore: "National Book Store",
+  fullyBooked: "Fully Booked",
+} as const;
+
+export type BookSource = (typeof BOOK_SOURCES)[keyof typeof BOOK_SOURCES];
+
 export interface BookData {
   id: number | string;
   title: string;
@@ -8,5 +15,5 @@ export interface BookData {
   isbn: string;
   stock: boolean;
   description: string;
-  source: "NBS-DB" | "FullyBooked-Data";
+  source: BookSource;
 }

@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import BookmarkButton from "../Features/Components/BookmarkButton";
-import type { BookData } from "../Features/Types/book";
+import {
+  BOOK_SOURCES,
+  type BookData,
+  type BookSource,
+} from "../Features/Types/book";
 import NotFoundPage from "./404Page";
 import { isbnSearchPattern, normalizeIsbn } from "../lib/isbn";
 import {
@@ -22,7 +26,7 @@ type Listing = {
   href?: string | null;
   price?: number | string | null;
   updated_at?: string | null;
-  stock?: boolean | null;
+  source: BookSource;
   out_of_stock?: boolean | null;
   description?: string | null;
 };
@@ -61,39 +65,36 @@ function IsbnPage() {
 
     async function fetchListings() {
       try {
-        const [nbsResult, fullyBookedResult] = await Promise.all([
-          supabase
-            .from("NBS-DB")
-            .select("*")
-            .ilike("isbn", isbnSearchPattern(isbn))
-            .abortSignal(controller.signal),
-          supabase
-            .from("FullyBooked-Data")
-            .select("*")
-            .ilike("isbn", isbnSearchPattern(isbn))
-            .abortSignal(controller.signal),
-        ]);
+        const listingsResult = await supabase
+          .from("BookData")
+          .select("*")
+          .eq("is_active", true)
+          .ilike("isbn", isbnSearchPattern(isbn))
+          .abortSignal(controller.signal);
 
         if (controller.signal.aborted) return;
 
-        const queryErrors = [
-          nbsResult.error && `NBS-DB: ${nbsResult.error.message}`,
-          fullyBookedResult.error &&
-            `FullyBooked-Data: ${fullyBookedResult.error.message}`,
-        ].filter(Boolean);
+        const queryError = listingsResult.error
+          ? `BookData: ${listingsResult.error.message}`
+          : null;
+        const listings = (listingsResult.data as Listing[] | null) ?? [];
 
         setResult({
           isbn,
           loading: false,
           nbs:
-            (nbsResult.data as Listing[] | null)?.find(
-              (listing) => normalizeIsbn(listing.isbn ?? "") === isbn,
+            listings.find(
+              (listing) =>
+                listing.source === BOOK_SOURCES.nationalBookStore &&
+                normalizeIsbn(listing.isbn ?? "") === isbn,
             ) ?? null,
           fullyBooked:
-            (fullyBookedResult.data as Listing[] | null)?.find(
-              (listing) => normalizeIsbn(listing.isbn ?? "") === isbn,
+            listings.find(
+              (listing) =>
+                listing.source === BOOK_SOURCES.fullyBooked &&
+                normalizeIsbn(listing.isbn ?? "") === isbn,
             ) ?? null,
-          error: queryErrors.length > 0 ? queryErrors.join(" ") : null,
+          error: queryError,
         });
       } catch (fetchError: unknown) {
         if (controller.signal.aborted) return;
@@ -132,10 +133,9 @@ function IsbnPage() {
         price: parseNumericPrice(book.price) ?? 0,
         isbn: normalizeIsbn(book.isbn || isbn),
         stock:
-          book.stock ??
-          (book.out_of_stock === undefined ? false : !book.out_of_stock),
+          book.out_of_stock === undefined ? false : !book.out_of_stock,
         description: book.description ?? "",
-        source: result.nbs ? "NBS-DB" : "FullyBooked-Data",
+        source: book.source,
       }
     : null;
 
@@ -232,13 +232,14 @@ function IsbnPage() {
                       {normalizeIsbn(book.isbn || isbn)}
                     </dd>
                   </div>
-                  {book.stock !== undefined && book.stock !== null && (
+                  {book.out_of_stock !== undefined &&
+                    book.out_of_stock !== null && (
                     <div>
                       <dt className="font-medium text-slate-500 dark:text-slate-400">
                         Availability
                       </dt>
                       <dd className="text-slate-900 dark:text-slate-100">
-                        {book.stock ? "In stock" : "Out of stock"}
+                        {book.out_of_stock ? "Out of stock" : "In stock"}
                       </dd>
                     </div>
                   )}
@@ -263,13 +264,13 @@ function IsbnPage() {
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {[
                   {
-                    source: "NBS-DB",
+                    source: BOOK_SOURCES.nationalBookStore,
                     name: "National Book Store",
                     otherStore: "Fully Booked",
                     listing: result.nbs,
                   },
                   {
-                    source: "FullyBooked-Data",
+                    source: BOOK_SOURCES.fullyBooked,
                     name: "Fully Booked",
                     otherStore: "National Book Store",
                     listing: result.fullyBooked,

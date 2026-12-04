@@ -1,4 +1,4 @@
-import type { BookData } from "../Features/Types/book";
+import { BOOK_SOURCES, type BookSource } from "../Features/Types/book";
 
 export function parseNumericPrice(
   price: number | string | null | undefined,
@@ -30,10 +30,12 @@ export function formatPhpPrice(
 export function cheapestOffer(
   nbsPrice: number | null,
   fullyBookedPrice: number | null,
-): BookData["source"] | null {
+): BookSource | null {
   if (nbsPrice === null || fullyBookedPrice === null || nbsPrice === fullyBookedPrice) {
     return null;
   }
 
-  return nbsPrice < fullyBookedPrice ? "NBS-DB" : "FullyBooked-Data";
+  return nbsPrice < fullyBookedPrice
+    ? BOOK_SOURCES.nationalBookStore
+    : BOOK_SOURCES.fullyBooked;
 }

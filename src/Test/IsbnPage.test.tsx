@@ -4,6 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BOOK_SOURCES } from "../Features/Types/book";
 import IsbnPage from "../Pages/IsbnPage";
 
 const { mockFrom } = vi.hoisted(() => ({ mockFrom: vi.fn() }));
@@ -18,21 +19,33 @@ vi.mock("../lib/supabaseClient", () => ({
 
 describe("IsbnPage price comparison", () => {
   beforeEach(() => {
-    mockFrom.mockImplementation((table: string) => ({
+    mockFrom.mockImplementation(() => ({
       select: () => ({
-        ilike: () => ({
-          abortSignal: async () => ({
-            data: [
-              {
-                id: 1,
-                isbn: "9780000000001",
-                title: "Test Book",
-                author: "Test Author",
-                price: table === "NBS-DB" ? 100 : 150,
-                updated_at: "2025-01-15T00:00:00.000Z",
-              },
-            ],
-            error: null,
+        eq: () => ({
+          ilike: () => ({
+            abortSignal: async () => ({
+              data: [
+                {
+                  id: 1,
+                  isbn: "9780000000001",
+                  title: "Test Book",
+                  author: "Test Author",
+                  source: BOOK_SOURCES.nationalBookStore,
+                  price: 100,
+                  updated_at: "2025-01-15T00:00:00.000Z",
+                },
+                {
+                  id: 2,
+                  isbn: "9780000000001",
+                  title: "Test Book",
+                  author: "Test Author",
+                  source: BOOK_SOURCES.fullyBooked,
+                  price: 150,
+                  updated_at: "2025-01-15T00:00:00.000Z",
+                },
+              ],
+              error: null,
+            }),
           }),
         }),
       }),
@@ -55,7 +68,6 @@ describe("IsbnPage price comparison", () => {
     expect(
       screen.getByText(/Save ₱50\.00 vs Fully Booked/),
     ).toBeInTheDocument();
-    expect(screen.queryByText("NBS-DB")).not.toBeInTheDocument();
-    expect(screen.queryByText("FullyBooked-Data")).not.toBeInTheDocument();
+    expect(mockFrom).toHaveBeenCalledWith("BookData");
   });
 });

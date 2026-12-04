@@ -7,13 +7,14 @@ import {
 } from "../../lib/prices";
 import { supabase } from "../../lib/supabaseClient";
 import BookmarkButton from "./BookmarkButton";
-import type { BookData } from "../Types/book";
+import { BOOK_SOURCES, type BookData } from "../Types/book";
 
 type StoreListing = {
   id?: number | string;
   isbn?: string;
   price?: number | string | null;
   href?: string | null;
+  source: BookData["source"];
 };
 
 type ModalBookDetailsProps = {
@@ -233,37 +234,35 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
       setPriceError(null);
 
       try {
-        const [nbsResult, fullyBookedResult] = await Promise.all([
-          supabase
-            .from("NBS-DB")
-            .select("id, isbn, price, href")
-            .ilike("isbn", isbnSearchPattern(isbn))
-            .abortSignal(controller.signal),
-          supabase
-            .from("FullyBooked-Data")
-            .select("isbn, price, href")
-            .ilike("isbn", isbnSearchPattern(isbn))
-            .abortSignal(controller.signal),
-        ]);
+        const listingsResult = await supabase
+          .from("BookData")
+          .select("id, source, isbn, price, href")
+          .eq("is_active", true)
+          .ilike("isbn", isbnSearchPattern(isbn))
+          .abortSignal(controller.signal);
 
         if (controller.signal.aborted) return;
+        const listings = (listingsResult.data as StoreListing[] | null) ?? [];
 
         setNbsListings(
-          ((nbsResult.data as StoreListing[] | null) ?? []).filter(
-            (listing) => normalizeIsbn(listing.isbn ?? "") === isbn,
+          listings.filter(
+            (listing) =>
+              listing.source === BOOK_SOURCES.nationalBookStore &&
+              normalizeIsbn(listing.isbn ?? "") === isbn,
           ),
         );
         setFullyBookedListings(
-          ((fullyBookedResult.data as StoreListing[] | null) ?? []).filter(
-            (listing) => normalizeIsbn(listing.isbn ?? "") === isbn,
+          listings.filter(
+            (listing) =>
+              listing.source === BOOK_SOURCES.fullyBooked &&
+              normalizeIsbn(listing.isbn ?? "") === isbn,
           ),
         );
-        const errors = [
-          nbsResult.error && `NBS-DB: ${nbsResult.error.message}`,
-          fullyBookedResult.error &&
-            `FullyBooked-Data: ${fullyBookedResult.error.message}`,
-        ].filter(Boolean);
-        setPriceError(errors.length > 0 ? errors.join(" ") : null);
+        setPriceError(
+          listingsResult.error
+            ? `BookData: ${listingsResult.error.message}`
+            : null,
+        );
       } catch (fetchError: unknown) {
         if (controller.signal.aborted) return;
         setPriceError(
@@ -291,9 +290,13 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
         : lowest;
     }, null);
   const fallbackNbsPrice =
-    book.source === "NBS-DB" ? parseNumericPrice(book.price) : null;
+    book.source === BOOK_SOURCES.nationalBookStore
+      ? parseNumericPrice(book.price)
+      : null;
   const fallbackFullyBookedPrice =
-    book.source === "FullyBooked-Data" ? parseNumericPrice(book.price) : null;
+    book.source === BOOK_SOURCES.fullyBooked
+      ? parseNumericPrice(book.price)
+      : null;
   const nbsPrice = lowestPrice(nbsListings) ?? fallbackNbsPrice;
   const lowestFullyBookedPrice = lowestPrice(fullyBookedListings);
   const fullyBookedPrice = lowestFullyBookedPrice ?? fallbackFullyBookedPrice;
@@ -303,7 +306,9 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
       ? Math.abs(nbsPrice - fullyBookedPrice)
       : null;
   const savingsComparedStore =
-    cheapest === "NBS-DB" ? "Fully Booked" : "National Book Store";
+    cheapest === BOOK_SOURCES.nationalBookStore
+      ? BOOK_SOURCES.fullyBooked
+      : BOOK_SOURCES.nationalBookStore;
 
   return (
     <dialog
@@ -407,13 +412,13 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                  NBS-DB
+                  {BOOK_SOURCES.nationalBookStore}
                 </p>
                 {nbsListings.length > 0 ? (
                   nbsListings.map((listing, index) => {
                     const listingPrice = parseNumericPrice(listing.price);
                     const isLowest =
-                      cheapest === "NBS-DB" &&
+                      cheapest === BOOK_SOURCES.nationalBookStore &&
                       listingPrice !== null &&
                       listingPrice === nbsPrice;
 
@@ -456,12 +461,13 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                 ) : fallbackNbsPrice !== null ? (
                   <p className="mt-1 text-xl font-semibold">
                     {formatPhpPrice(fallbackNbsPrice)}
-                    {cheapest === "NBS-DB" && (
+                    {cheapest === BOOK_SOURCES.nationalBookStore && (
                       <span className="ml-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
                         Cheapest offer
                       </span>
                     )}
-                    {cheapest === "NBS-DB" && savings !== null && (
+                    {cheapest === BOOK_SOURCES.nationalBookStore &&
+                      savings !== null && (
                       <span className="mt-1 block text-sm font-medium text-emerald-700 dark:text-emerald-300">
                         Save {formatPhpPrice(savings)} vs {savingsComparedStore}
                       </span>
@@ -473,13 +479,13 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
               </div>
               <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                  FullyBooked-Data
+                  {BOOK_SOURCES.fullyBooked}
                 </p>
                 {fullyBookedListings.length > 0 ? (
                   fullyBookedListings.map((listing, index) => {
                     const listingPrice = parseNumericPrice(listing.price);
                     const isLowest =
-                      cheapest === "FullyBooked-Data" &&
+                      cheapest === BOOK_SOURCES.fullyBooked &&
                       listingPrice !== null &&
                       listingPrice === lowestFullyBookedPrice;
 
@@ -522,12 +528,13 @@ function ModalBookDetails({ book, onClose }: ModalBookDetailsProps) {
                 ) : fallbackFullyBookedPrice !== null ? (
                   <p className="mt-1 text-xl font-semibold">
                     {formatPhpPrice(fallbackFullyBookedPrice)}
-                    {cheapest === "FullyBooked-Data" && (
+                    {cheapest === BOOK_SOURCES.fullyBooked && (
                       <span className="ml-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
                         Cheapest offer
                       </span>
                     )}
-                    {cheapest === "FullyBooked-Data" && savings !== null && (
+                    {cheapest === BOOK_SOURCES.fullyBooked &&
+                      savings !== null && (
                       <span className="mt-1 block text-sm font-medium text-emerald-700 dark:text-emerald-300">
                         Save {formatPhpPrice(savings)} vs {savingsComparedStore}
                       </span>

@@ -1,10 +1,14 @@
 import { supabase } from "./supabaseClient";
 import { isbnSearchPattern, normalizeIsbn } from "./isbn";
-import type { BookData } from "../Features/Types/book";
+import {
+  BOOK_SOURCES,
+  type BookData,
+  type BookSource,
+} from "../Features/Types/book";
 
 export type BookSearchColumn = "title" | "author" | "isbn";
 
-type StoreName = BookData["source"];
+type StoreName = BookSource;
 
 function asText(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -17,16 +21,26 @@ function asPrice(value: unknown): BookData["price"] {
 
 function asStock(record: Record<string, unknown>): boolean {
   if (typeof record.out_of_stock === "boolean") return !record.out_of_stock;
-  if (typeof record.stock === "boolean") return record.stock;
   return false;
+}
+
+function asSource(value: unknown): StoreName {
+  if (
+    value === BOOK_SOURCES.nationalBookStore ||
+    value === BOOK_SOURCES.fullyBooked
+  ) {
+    return value;
+  }
+
+  throw new Error(`BookData contains an unsupported source: ${String(value)}`);
 }
 
 function normalizeRecord(
   record: Record<string, unknown>,
-  source: StoreName,
   index: number,
 ): BookData {
   const isbn = normalizeIsbn(asText(record.isbn));
+  const source = asSource(record.source);
   const rawId = record.id;
 
   return {
@@ -100,13 +114,16 @@ function fuzzyPatterns(query: string): string[] {
   )];
 }
 
-function mergeBooks(
-  nbsBooks: BookData[],
-  fullyBookedBooks: BookData[],
-): BookData[] {
+function mergeBooks(books: BookData[]): BookData[] {
   const merged = new Map<string, BookData>();
 
-  for (const book of [...nbsBooks, ...fullyBookedBooks]) {
+  const sourcePriority = (source: StoreName) =>
+    source === BOOK_SOURCES.nationalBookStore ? 0 : 1;
+  const prioritizedBooks = [...books].sort(
+    (a, b) => sourcePriority(a.source) - sourcePriority(b.source),
+  );
+
+  for (const book of prioritizedBooks) {
     const key = normalizeIsbn(book.isbn) || `${book.source}:${book.id}`;
     const existing = merged.get(key);
     if (!existing) {
@@ -124,15 +141,17 @@ function mergeBooks(
       price: existing.price ?? book.price,
       isbn: existing.isbn || book.isbn,
       description: existing.description || book.description,
-      stock: existing.source === "NBS-DB" ? existing.stock : book.stock,
+      stock:
+        existing.source === BOOK_SOURCES.nationalBookStore
+          ? existing.stock
+          : book.stock,
     });
   }
 
   return [...merged.values()].sort((a, b) => a.title.localeCompare(b.title));
 }
 
-async function fetchTableBooks(
-  table: StoreName,
+async function fetchBookData(
   column: BookSearchColumn | null,
   query: string,
   signal: AbortSignal,
@@ -152,8 +171,9 @@ async function fetchTableBooks(
   for (let offset = 0; ; ) {
     const batchSize = Math.min(1000, (maxRecords ?? 1000) - offset);
     let request = supabase
-      .from(table)
+      .from("BookData")
       .select("*")
+      .eq("is_active", true)
       .order("title", { ascending: true })
       .range(offset, offset + batchSize - 1)
       .abortSignal(signal);
@@ -182,12 +202,12 @@ async function fetchTableBooks(
 
     const { data, error } = await request;
     if (signal.aborted) return [];
-    if (error) throw new Error(`${table}: ${error.message}`);
+    if (error) throw new Error(`BookData: ${error.message}`);
 
     const rows = (data ?? []) as Record<string, unknown>[];
     records.push(
       ...rows.map((record, index) =>
-        normalizeRecord(record, table, offset + index),
+        normalizeRecord(record, offset + index),
       ),
     );
     if (
@@ -200,7 +220,9 @@ async function fetchTableBooks(
   }
 
   return column === "isbn" && !fuzzy
-    ? records.filter((book) => normalizeIsbn(book.isbn) === normalizeIsbn(query))
+    ? records.filter(
+        (book) => normalizeIsbn(book.isbn) === normalizeIsbn(query),
+      )
     : records;
 }
 
@@ -209,29 +231,28 @@ export async function fetchBookCatalog(
   query: string,
   signal: AbortSignal,
 ): Promise<BookData[]> {
-  const [nbsBooks, fullyBookedBooks] = await Promise.all([
-    fetchTableBooks("NBS-DB", column, query, signal),
-    fetchTableBooks("FullyBooked-Data", column, query, signal),
-  ]);
+  const records = await fetchBookData(column, query, signal);
 
   if (signal.aborted) return [];
-  const books = mergeBooks(nbsBooks, fullyBookedBooks);
+  const books = mergeBooks(records);
   if (books.length > 0 || !column) return books;
 
   const normalizedQuery = normalizeSearchValue(query, column);
   if (normalizedQuery.length < 4 || normalizedQuery.length > 64) return books;
 
-  const [fuzzyNbsBooks, fuzzyFullyBookedBooks] = await Promise.all([
-    fetchTableBooks("NBS-DB", column, normalizedQuery, signal, true),
-    fetchTableBooks("FullyBooked-Data", column, normalizedQuery, signal, true),
-  ]);
+  const fuzzyBooks = await fetchBookData(
+    column,
+    normalizedQuery,
+    signal,
+    true,
+  );
   if (signal.aborted) return [];
 
   const maxDistance = Math.min(
     3,
     Math.max(1, Math.floor(normalizedQuery.length * 0.2)),
   );
-  return mergeBooks(fuzzyNbsBooks, fuzzyFullyBookedBooks)
+  return mergeBooks(fuzzyBooks)
     .map((book) => ({
       book,
       distance: substringEditDistance(
@@ -275,29 +296,16 @@ export async function fetchBookCatalogPage(
   let recordLimit = requiredUniqueCount;
 
   while (true) {
-    const [nbsBooks, fullyBookedBooks] = await Promise.all([
-      fetchTableBooks("NBS-DB", null, "", signal, false, recordLimit),
-      fetchTableBooks(
-        "FullyBooked-Data",
-        null,
-        "",
-        signal,
-        false,
-        recordLimit,
-      ),
-    ]);
+    const records = await fetchBookData(null, "", signal, false, recordLimit);
 
     if (signal.aborted) return { books: [], hasMore: false };
 
-    const nbsHasEnoughRecords =
-      uniqueBookCount(nbsBooks) >= requiredUniqueCount ||
-      nbsBooks.length < recordLimit;
-    const fullyBookedHasEnoughRecords =
-      uniqueBookCount(fullyBookedBooks) >= requiredUniqueCount ||
-      fullyBookedBooks.length < recordLimit;
+    const hasEnoughRecords =
+      uniqueBookCount(records) >= requiredUniqueCount ||
+      records.length < recordLimit;
 
-    if (nbsHasEnoughRecords && fullyBookedHasEnoughRecords) {
-      const mergedBooks = mergeBooks(nbsBooks, fullyBookedBooks);
+    if (hasEnoughRecords) {
+      const mergedBooks = mergeBooks(records);
       return {
         books: mergedBooks.slice(start, end),
         hasMore: mergedBooks.length > end,
@@ -309,7 +317,6 @@ export async function fetchBookCatalogPage(
 }
 
 async function fetchBooksForIsbns(
-  table: StoreName,
   isbns: string[],
   signal: AbortSignal,
 ): Promise<BookData[]> {
@@ -322,22 +329,21 @@ async function fetchBooksForIsbns(
 
   for (let offset = 0; ; offset += batchSize) {
     const { data, error } = await supabase
-      .from(table)
+      .from("BookData")
       .select("*")
+      .eq("is_active", true)
       .or(filters)
       .order("title", { ascending: true })
       .range(offset, offset + batchSize - 1)
       .abortSignal(signal);
 
     if (signal.aborted) return [];
-    if (error) throw new Error(`${table}: ${error.message}`);
+    if (error) throw new Error(`BookData: ${error.message}`);
 
     const rows = (data ?? []) as Record<string, unknown>[];
     records.push(
       ...rows
-        .map((record, index) =>
-          normalizeRecord(record, table, offset + index),
-        )
+        .map((record, index) => normalizeRecord(record, offset + index))
         .filter((book) => requestedIsbns.has(normalizeIsbn(book.isbn))),
     );
     if (rows.length < batchSize) break;
@@ -353,11 +359,8 @@ export async function fetchBooksByIsbn(
   const uniqueIsbns = [...new Set(isbns.map(normalizeIsbn).filter(Boolean))];
   if (uniqueIsbns.length === 0) return [];
 
-  const [nbsBooks, fullyBookedBooks] = await Promise.all([
-    fetchBooksForIsbns("NBS-DB", uniqueIsbns, signal),
-    fetchBooksForIsbns("FullyBooked-Data", uniqueIsbns, signal),
-  ]);
+  const books = await fetchBooksForIsbns(uniqueIsbns, signal);
 
   if (signal.aborted) return [];
-  return mergeBooks(nbsBooks, fullyBookedBooks);
+  return mergeBooks(books);
 }

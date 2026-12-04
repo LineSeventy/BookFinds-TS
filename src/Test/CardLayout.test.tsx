@@ -3,13 +3,13 @@
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { BookData } from "../Features/Types/book";
+import { BOOK_SOURCES, type BookData } from "../Features/Types/book";
 import CardLayout from "../Features/Components/CardLayout";
 
-vi.mock("../src/Features/Components/BookmarkButton", () => ({
+vi.mock("../Features/Components/BookmarkButton", () => ({
   default: () => null,
 }));
-vi.mock("../src/Features/Components/ModalBookDetails", () => ({
+vi.mock("../Features/Components/ModalBookDetails", () => ({
   default: () => null,
 }));
 
@@ -23,7 +23,7 @@ const book: BookData = {
   isbn: "9780000000001",
   stock: true,
   description: "A book for testing.",
-  source: "NBS-DB",
+  source: BOOK_SOURCES.nationalBookStore,
 };
 
 describe("CardLayout", () => {
