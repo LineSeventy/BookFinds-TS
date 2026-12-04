@@ -130,4 +130,64 @@ describe("fetchBookCatalogPage", () => {
     expect(result.books[0].source).toBe(BOOK_SOURCES.nationalBookStore);
     expect(result.books[0].price).toBe(100);
   });
+
+  it("normalizes the lowercase fullybooked source from BookData", async () => {
+    mockFrom.mockImplementation(() => {
+      const rows = [
+        {
+          ...createBooks(1)[0],
+          id: 1,
+          source: "fullybooked",
+        },
+      ];
+      const request = {
+        select: () => request,
+        eq: () => request,
+        order: () => request,
+        range: () => request,
+        abortSignal: async () => ({ data: rows, error: null }),
+      };
+
+      return request;
+    });
+
+    const result = await fetchBookCatalogPage(
+      1,
+      24,
+      new AbortController().signal,
+    );
+
+    expect(result.books).toHaveLength(1);
+    expect(result.books[0].source).toBe(BOOK_SOURCES.fullyBooked);
+  });
+
+  it("normalizes the lowercase nbs source from BookData", async () => {
+    mockFrom.mockImplementation(() => {
+      const rows = [
+        {
+          ...createBooks(1)[0],
+          id: 1,
+          source: "nbs",
+        },
+      ];
+      const request = {
+        select: () => request,
+        eq: () => request,
+        order: () => request,
+        range: () => request,
+        abortSignal: async () => ({ data: rows, error: null }),
+      };
+
+      return request;
+    });
+
+    const result = await fetchBookCatalogPage(
+      1,
+      24,
+      new AbortController().signal,
+    );
+
+    expect(result.books).toHaveLength(1);
+    expect(result.books[0].source).toBe(BOOK_SOURCES.nationalBookStore);
+  });
 });

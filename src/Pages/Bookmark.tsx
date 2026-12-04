@@ -43,7 +43,10 @@ function Bookmark() {
         {!loading && bookmarks.length > 0 && (
           <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {bookmarks.map((book) => (
-              <CardLayout key={`${book.source}:${book.isbn}`} book={book} />
+              <CardLayout
+                key={`${book.source}:${book.isbn || book.title}`}
+                book={book}
+              />
             ))}
           </ul>
         )}

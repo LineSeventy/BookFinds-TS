@@ -25,11 +25,19 @@ function asStock(record: Record<string, unknown>): boolean {
 }
 
 function asSource(value: unknown): StoreName {
-  if (
-    value === BOOK_SOURCES.nationalBookStore ||
-    value === BOOK_SOURCES.fullyBooked
-  ) {
-    return value;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase().replace(/[\s_-]/g, "");
+
+    if (
+      normalized === "nationalbookstore" ||
+      normalized === "nbs" ||
+      normalized === "nbsdb"
+    ) {
+      return BOOK_SOURCES.nationalBookStore;
+    }
+    if (normalized === "fullybooked" || normalized === "fullybookeddata") {
+      return BOOK_SOURCES.fullyBooked;
+    }
   }
 
   throw new Error(`BookData contains an unsupported source: ${String(value)}`);
@@ -363,4 +371,26 @@ export async function fetchBooksByIsbn(
 
   if (signal.aborted) return [];
   return mergeBooks(books);
+}
+
+export async function fetchBooksByTitle(
+  titles: string[],
+  signal: AbortSignal,
+): Promise<BookData[]> {
+  const uniqueTitles = [
+    ...new Set(titles.map((title) => title.trim().toLowerCase()).filter(Boolean)),
+  ];
+  if (uniqueTitles.length === 0) return [];
+
+  const books = await Promise.all(
+    uniqueTitles.map(async (title) => {
+      const titleMatches = await fetchBookData("title", title, signal);
+      return titleMatches.filter(
+        (book) => book.title.trim().toLowerCase() === title,
+      );
+    }),
+  );
+  if (signal.aborted) return [];
+
+  return mergeBooks(books.flat());
 }

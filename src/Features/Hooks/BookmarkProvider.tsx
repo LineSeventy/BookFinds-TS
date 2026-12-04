@@ -5,15 +5,19 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { fetchBooksByIsbn } from "../../lib/books";
+import { fetchBooksByIsbn, fetchBooksByTitle } from "../../lib/books";
 import { normalizeIsbn } from "../../lib/isbn";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../Auth/Auth-Context";
 import type { BookData } from "../Types/book";
 import { BookmarkContext } from "./useBookmarks";
 
-function getBookmarkIsbn(book: Pick<BookData, "isbn">): string {
-  return normalizeIsbn(book.isbn);
+function getBookmarkKey(book: Pick<BookData, "isbn" | "title">): string {
+  const isbn = normalizeIsbn(book.isbn);
+  if (isbn) return `isbn:${isbn}`;
+
+  const title = book.title.trim().toLowerCase();
+  return title ? `title:${title}` : "";
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -49,7 +53,7 @@ export function BookmarkProvider({ children }: { children: ReactNode }) {
       try {
         const { data, error: queryError } = await supabase
           .from("bookmarks")
-          .select("isbn, created_at")
+          .select("isbn, title, created_at")
           .eq("user_id", userId)
           .order("created_at", { ascending: false })
           .abortSignal(controller.signal);
@@ -57,18 +61,40 @@ export function BookmarkProvider({ children }: { children: ReactNode }) {
         if (controller.signal.aborted) return;
         if (queryError) throw new Error(queryError.message);
 
+        const savedRows = data ?? [];
         const savedIsbns = [
-          ...new Set((data ?? []).map(({ isbn }) => normalizeIsbn(isbn))),
-        ].filter(Boolean);
-        const books = await fetchBooksByIsbn(savedIsbns, controller.signal);
+          ...new Set(
+            savedRows
+              .map(({ isbn }) => normalizeIsbn(isbn ?? ""))
+              .filter(Boolean),
+          ),
+        ];
+        const savedTitles = [
+          ...new Set(
+            savedRows
+              .filter(({ isbn }) => !normalizeIsbn(isbn ?? ""))
+              .map(({ title }) => title?.trim() ?? "")
+              .filter(Boolean),
+          ),
+        ];
+        const [isbnBooks, titleBooks] = await Promise.all([
+          fetchBooksByIsbn(savedIsbns, controller.signal),
+          fetchBooksByTitle(savedTitles, controller.signal),
+        ]);
         if (controller.signal.aborted) return;
 
         const booksByIsbn = new Map(
-          books.map((book) => [getBookmarkIsbn(book), book]),
+          isbnBooks.map((book) => [normalizeIsbn(book.isbn), book]),
+        );
+        const booksByTitle = new Map(
+          titleBooks.map((book) => [book.title.trim().toLowerCase(), book]),
         );
         setBookmarks(
-          savedIsbns.flatMap((isbn) => {
-            const book = booksByIsbn.get(isbn);
+          savedRows.flatMap(({ isbn, title }) => {
+            const normalizedIsbn = normalizeIsbn(isbn ?? "");
+            const book = normalizedIsbn
+              ? booksByIsbn.get(normalizedIsbn)
+              : booksByTitle.get(title?.trim().toLowerCase() ?? "");
             return book ? [book] : [];
           }),
         );
@@ -88,19 +114,23 @@ export function BookmarkProvider({ children }: { children: ReactNode }) {
   const removeBookmark = useCallback(
     async (book: BookData) => {
       if (!userId) throw new Error("Log in to manage your bookmarks.");
-      const isbn = getBookmarkIsbn(book);
-      if (!isbn) throw new Error("This book does not have a valid ISBN.");
+      const key = getBookmarkKey(book);
+      if (!key) throw new Error("This book does not have a title or valid ISBN.");
 
-      const { error: deleteError } = await supabase
-        .from("bookmarks")
-        .delete()
-        .eq("user_id", userId)
-        .eq("isbn", isbn);
+      let request = supabase.from("bookmarks").delete().eq("user_id", userId);
+      if (key.startsWith("isbn:")) {
+        request = request.eq("isbn", key.slice("isbn:".length));
+      } else {
+        request = request
+          .is("isbn", null)
+          .eq("title", book.title.trim());
+      }
+      const { error: deleteError } = await request;
       if (deleteError) throw new Error(deleteError.message);
 
       setBookmarks((currentBookmarks) =>
         currentBookmarks.filter(
-          (savedBook) => getBookmarkIsbn(savedBook) !== isbn,
+          (savedBook) => getBookmarkKey(savedBook) !== key,
         ),
       );
     },
@@ -110,25 +140,27 @@ export function BookmarkProvider({ children }: { children: ReactNode }) {
   const toggleBookmark = useCallback(
     async (book: BookData) => {
       if (!userId) throw new Error("Log in to manage your bookmarks.");
-      const isbn = getBookmarkIsbn(book);
-      if (!isbn) throw new Error("This book does not have a valid ISBN.");
+      const key = getBookmarkKey(book);
+      if (!key) throw new Error("This book does not have a title or valid ISBN.");
 
-      if (bookmarks.some((savedBook) => getBookmarkIsbn(savedBook) === isbn)) {
+      if (bookmarks.some((savedBook) => getBookmarkKey(savedBook) === key)) {
         await removeBookmark(book);
         return;
       }
 
       const { error: insertError } = await supabase
         .from("bookmarks")
-        .insert({ user_id: userId, isbn });
+        .insert({
+          user_id: userId,
+          isbn: normalizeIsbn(book.isbn) || null,
+          title: book.title.trim(),
+        });
       if (insertError) throw new Error(insertError.message);
 
       setBookmarks((currentBookmarks) =>
-        currentBookmarks.some(
-          (savedBook) => getBookmarkIsbn(savedBook) === isbn,
-        )
+        currentBookmarks.some((savedBook) => getBookmarkKey(savedBook) === key)
           ? currentBookmarks
-          : [{ ...book, isbn }, ...currentBookmarks],
+          : [{ ...book, isbn: normalizeIsbn(book.isbn) }, ...currentBookmarks],
       );
     },
     [bookmarks, removeBookmark, userId],
@@ -139,11 +171,13 @@ export function BookmarkProvider({ children }: { children: ReactNode }) {
       bookmarks,
       loading,
       error,
-      isBookmarked: (book: BookData) =>
-        bookmarks.some(
-          (savedBook) =>
-            getBookmarkIsbn(savedBook) === getBookmarkIsbn(book),
-        ),
+      isBookmarked: (book: BookData) => {
+        const key = getBookmarkKey(book);
+        return Boolean(
+          key &&
+            bookmarks.some((savedBook) => getBookmarkKey(savedBook) === key),
+        );
+      },
       toggleBookmark,
       removeBookmark,
     }),
